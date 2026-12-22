@@ -10,6 +10,8 @@ On a new Fedora or Ubuntu (26.10 or later) machine:
 curl -fsSL https://raw.githubusercontent.com/leogurja/dotfiles/master/setup/install.sh | bash
 ```
 
+Ubuntu Desktop comes without curl: run `sudo apt install curl` first.
+
 It installs the packages, Homebrew, Node.js, these dotfiles, the agent skills and the Flatpaks, logs in to GitHub and makes fish the login shell. It is safe to run again, and each script in `setup/` also runs on its own.
 
 For the dotfiles only, install chezmoi and run `chezmoi init leogurja --apply`. `.chezmoiroot` points to `home`, so only `home/` is the chezmoi source.
@@ -27,7 +29,7 @@ chezmoi diff
 
 The lists are in `setup/config/`. Save the Flatpaks and fish config of this machine with `./setup/dump.sh`; the other lists are edited by hand. To add a package, prefer Flatpak for desktop apps, then dnf/apt, then Homebrew.
 
-Test the setup scripts with `./setup/test/unit.sh`.
+Test the setup scripts with `./setup/test/unit.sh` (seconds, everything faked) and `./setup/test/container.sh fedora|ubuntu` (minutes, from scratch in podman).
 
 ## Agent skills
 

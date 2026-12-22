@@ -34,22 +34,36 @@ distro nem desktop. Hoje o `scripts/bootstrap.sh` só funciona no Fedora e exige
 setup/
   install.sh      entrada do curl | bash; substitui scripts/bootstrap.sh
   flatpak.sh      Flathub + apps
-  brew.sh         pacotes do Homebrew
+  apt.sh          pacotes do apt; só Debian, Ubuntu e afins
+  brew.sh         completa pelo Homebrew o que faltou
   node.sh         asdf + nodejs
-  fedora.sh       RPM Fusion, dnf e remoções; só Fedora
+  fedora.sh       COPRs, RPM Fusion, dnf e remoções; só Fedora
   dump.sh         regrava as listas a partir da máquina
   dump/
   config/
-    brew.txt  flatpak-install.txt  fedora-install.txt  fedora-remove.txt
+    apt-install.txt  brew.txt  fedora-install.txt  fedora-remove.txt  flatpak-install.txt
 ```
 
 `packages/`, `scripts/setup/`, `scripts/dump*` e `scripts/bootstrap.sh` deixam de existir.
 Os consertos avulsos (`fix-pwa-icons`, `gdm-display-settings`, trackpad) continuam em `scripts/`.
 O README passa a mostrar o comando acima.
 
-**`brew.txt`:** asdf, chezmoi, cloc, fd, fish, gh, ripgrep, starship, topgrade, witr.
-Os que estavam em `fedora-install.txt` saem de lá. **Em aberto:** os COPRs (starship e topgrade)
-só fazem sentido se, no Fedora, esses dois vierem do dnf em vez do Homebrew.
+**De onde vem cada pacote.** Primeiro o gerenciador da distro, que instala e atualiza sozinho;
+o Homebrew só completa. O `brew.txt` lista todas as ferramentas de terminal, e o `brew.sh`
+instala apenas aquelas cujo comando ainda não existe. Disponibilidade conferida em 22/12/2026:
+
+| Ferramenta | Fedora 44 | Debian estável | Ubuntu 26.04 | Ubuntu 24.04 |
+|---|---|---|---|---|
+| fish, gh, ripgrep, cloc | dnf | apt | apt | apt |
+| fd | dnf | brew | brew | brew |
+| chezmoi | dnf | brew | brew | brew |
+| starship | COPR | apt | apt | brew |
+| topgrade | COPR | brew | brew | brew |
+| witr | brew | brew | apt | brew |
+| asdf | brew | brew | brew | brew |
+
+O `fd` do apt instala o comando como `fdfind`, por isso ali vem do Homebrew. Pacote do
+`apt-install.txt` que a versão da distro não tem é ignorado e cai no Homebrew.
 Nada é desinstalado das máquinas atuais.
 
 ## Etapas
@@ -58,16 +72,19 @@ Nada é desinstalado das máquinas atuais.
    vez e o mantém ativo até o fim.
 2. **Pacotes base** pelo gerenciador: curl, git, flatpak e o que o Homebrew exige para compilar.
 3. **Relógio:** `timedatectl set-local-rtc 1` (dual boot com Windows).
-4. **Homebrew**, e por ele chezmoi e gh.
+4. **Homebrew**, sempre instalado por causa do asdf. Chezmoi e gh vêm da distro ou, se faltarem, dele.
 5. **GitHub:** `gh auth login`, pulado se já houver login. Sem terminal, avisa e segue.
 6. **Repo:** `chezmoi init leogurja`, sem aplicar ainda. Se já existe, usa o que está lá.
-7. **Fedora**, só se `ID=fedora` em `/etc/os-release`; nas outras distros, inclusive derivadas,
-   é pulada. Roda `fedora.sh`: ajusta o `dnf.conf`, ativa o RPM Fusion (free e nonfree, exigido
-   pelo Steam), instala `fedora-install.txt` e remove `fedora-remove.txt`.
-8. **Pacotes** de `brew.txt`.
+7. **Pacotes da distro.**
+   - `ID=fedora` em `/etc/os-release`: `fedora.sh` ajusta o `dnf.conf`, ativa os COPRs (starship e
+     topgrade) e o RPM Fusion (free e nonfree, exigido pelo Steam), instala `fedora-install.txt`
+     e remove `fedora-remove.txt`.
+   - Com `apt`: `apt.sh` instala `apt-install.txt`.
+   - Outra distro com `dnf`: nada aqui, o Homebrew cobre tudo.
+8. **Homebrew:** instala de `brew.txt` só o que ainda falta.
 9. **Node:** plugin nodejs do asdf, versão mais nova, definida como padrão do usuário.
 10. **Dotfiles:** `chezmoi apply`. Ele já instala as skills com `npx skills`, por isso vem depois do Node.
-11. **Shell padrão:** fish do Homebrew, registrado em `/etc/shells`. Pulado se o shell já é um fish.
+11. **Shell padrão:** o fish instalado, registrado em `/etc/shells` se preciso. Pulado se o shell já é um fish.
 12. **Flatpaks** por último, por ser a parte mais demorada.
 
 ## Regras
@@ -90,6 +107,7 @@ conferir numa máquina de verdade.
 ## Decisões minhas, para conferir
 
 - Etapa 11 (fish como shell padrão): sem ela, o terminal abre em bash, sem Homebrew no PATH.
+- As versões do apt podem ser antigas (gh 2.46 no Debian e no Ubuntu); aceito em troca da atualização automática.
 - "Versão mais nova" do Node é a última, não a LTS.
 - `distrobox` e `podman-compose` continuam só na lista do Fedora.
 - A remoção de pacotes do Fedora também é automática, como já era no `bootstrap.sh`.

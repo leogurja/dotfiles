@@ -195,17 +195,6 @@
       "sourceUrl": "https://github.com/juliusbrussee/caveman.git",
       "updatedAt": "2026-12-22T17:38:13.081Z"
     },
-    "computer-use": {
-      "commit": "071747853f5995ee233b36751613f09a60007c2b",
-      "installedAt": "2026-09-08T12:41:24.351Z",
-      "ref": "071747853f5995ee233b36751613f09a60007c2b",
-      "skillFolderHash": "b59f27370a41225c22127e91da0c91cd2519f217",
-      "skillPath": "skills/computer-use/SKILL.md",
-      "source": "stablyai/orca",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/stablyai/orca.git",
-      "updatedAt": "2026-12-22T17:38:14.287Z"
-    },
     "council": {
       "commit": "b4260d887cf22bd26617cdf86847138577d46414",
       "installedAt": "2026-12-21T12:29:34.525Z",

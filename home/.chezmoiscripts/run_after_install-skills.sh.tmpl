@@ -1,0 +1,41 @@
+{{- /*
+Installs the global agent skills listed in ~/.agents/.skill-lock.json that are
+missing from ~/.agents/skills. Renders empty (so chezmoi skips it) when none are.
+
+A bare `npx skills install` only reads a project's skills-lock.json, never the
+global lock, so each source is passed explicitly, at its locked commit.
+--no-lockfile keeps the managed lock file from drifting.
+*/ -}}
+{{- $lock := include "dot_agents/dot_skill-lock.json" | fromJson -}}
+{{- $missing := dict -}}
+{{- range $name, $skill := $lock.skills -}}
+{{-   if not (stat (joinPath $.chezmoi.homeDir ".agents/skills" $name "SKILL.md")) -}}
+{{-     $source := $skill.sourceUrl -}}
+{{-     with or (get $skill "commit") (get $skill "ref") -}}
+{{-       $source = printf "%s#%s" $source . -}}
+{{-     end -}}
+{{-     $missing = set $missing $source (append (get $missing $source | default list) $name) -}}
+{{-   end -}}
+{{- end -}}
+{{- if $missing -}}
+#!/bin/bash
+
+if ! command -v npx >/dev/null 2>&1; then
+  echo "npx not on PATH; skipping agent skills (install node, then run chezmoi apply again)" >&2
+  exit 0
+fi
+
+# A failed source only warns: whatever is still missing is retried on the next apply.
+install_skills() {
+  local source=$1
+  shift
+  npx -y skills install "$source" -g -y -q --no-lockfile \
+    --agent {{ range $lock.lastSelectedAgents }}{{ . | quote }} {{ end }}\
+    --skill "$@" </dev/null ||
+    echo "warning: failed to install skills from $source" >&2
+}
+
+{{ range $source, $names := $missing -}}
+install_skills {{ $source | quote }}{{ range $names }} {{ . | quote }}{{ end }}
+{{ end -}}
+{{- end -}}

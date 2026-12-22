@@ -1,6 +1,6 @@
 [misc]
 cleanup = true
-disable = ["node", "pnpm", "git_repos", "skills"]
+disable = ["node", "pnpm", "git_repos", "github_cli_skills"]
 
 [brew]
 autoremove = true

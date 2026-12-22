@@ -38,3 +38,7 @@ chezmoi diff
 ## Packages
 
 Lists under `packages/`; install scripts under `scripts/setup/`. Dump current state with `./scripts/dump.sh`.
+
+## Agent skills
+
+`chezmoi apply` installs any skill listed in `~/.agents/.skill-lock.json` that is missing from `~/.agents/skills` (needs `npx`). `topgrade` updates them with `npx skills update -g`. After adding or updating skills, save the lock with `chezmoi re-add ~/.agents/.skill-lock.json`.

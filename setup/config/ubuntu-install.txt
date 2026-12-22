@@ -1,0 +1,9 @@
+cloc
+fd-find
+fish
+gh
+ripgrep
+starship
+steam-devices
+steam-installer
+witr

@@ -5,7 +5,7 @@ Fish, distrobox, starship and more — managed with [chezmoi](https://www.chezmo
 ## Setup
 
 1. Install chezmoi (`sudo dnf install chezmoi` or `brew install chezmoi`).
-2. Run `chezmoi init user --apply`
+2. Run `chezmoi init leogurja --apply`
 
 ```toml
 # ~/.config/chezmoi/chezmoi.toml

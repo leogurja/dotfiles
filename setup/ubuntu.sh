@@ -4,6 +4,9 @@
 config="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config"
 status=0
 
+# Stop at Ctrl-C even if the running command handles it and exits normally.
+trap 'exit 130' INT
+
 warn() {
   echo "warning: $1: $2" >&2
   status=1

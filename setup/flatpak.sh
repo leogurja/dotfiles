@@ -5,6 +5,9 @@
 config="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config"
 status=0
 
+# Stop at Ctrl-C even if the running command handles it and exits normally.
+trap 'exit 130' INT
+
 # Fedora may ship the remote disabled, hence the second command.
 if ! sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo ||
   ! sudo flatpak remote-modify --enable flathub; then

@@ -160,7 +160,7 @@ install_env() {
   mkdir -p "$BIN" "$HOME/repo/setup" "$HOME/brew/bin"
   : >"$LOG"
   export REPO="$HOME/repo" BREW_PREFIX="$HOME/brew" OS_RELEASE="$HOME/os-release"
-  export CHEZMOI_STATE='{"/x":{}}' LOGIN_SHELL=/bin/bash
+  export LOGIN_SHELL=/bin/bash
   echo ID=fedora >"$OS_RELEASE"
   local name
   for name in fedora ubuntu brew node flatpak; do
@@ -177,7 +177,6 @@ install_env() {
   stub chezmoi 'case "$*" in
   "git -- rev-parse --show-toplevel") [ -e "$REPO/setup" ] && echo "$REPO" ;;
   init*) mv "$HOME/remote" "$REPO" ;;
-  "state get-bucket --bucket=entryState") echo "$CHEZMOI_STATE" ;;
 esac'
 }
 
@@ -277,17 +276,13 @@ test_install_repo() {
 
 test_install_apply() {
   install_env
-  CHEZMOI_STATE='{}' run_install >/dev/null 2>&1
-  check "forces while nothing was ever applied" grep -qx 'chezmoi apply --force' "$LOG"
-
-  install_env
   run_install >/dev/null 2>&1
-  check "keeps local edits afterwards" grep -qx 'chezmoi apply' "$LOG"
+  check "neither asks nor stops at an edited file" grep -qx 'chezmoi apply --no-tty --keep-going' "$LOG"
 
   install_env
   stub chezmoi 'case "$1" in git) echo "$REPO" ;; verify) exit 1 ;; esac'
   run_install >"$HOME/out" 2>&1
-  check "notices files that were skipped" grep -q "^  - Dotfiles" "$HOME/out"
+  check "notices files that were not applied" grep -q "^  - Dotfiles" "$HOME/out"
 }
 
 test_install_brew() {
@@ -320,6 +315,62 @@ test_install_login() {
   install_env
   run_install >/dev/null 2>&1
   check "skips it when logged in" test -z "$(grep '^gh auth login' "$LOG")"
+}
+
+# press_ctrl_c <script>: runs it in a terminal and presses Ctrl-C when one of
+# its commands prints READY. Like dnf, that command exits normally.
+press_ctrl_c() {
+  python3 - "$1" <<'EOF'
+import os, pty, sys
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash", sys.argv[1]])
+output = b""
+try:
+    while chunk := os.read(fd, 4096):
+        if b"READY" not in output and b"READY" in output + chunk:
+            os.write(fd, b"\x03")
+        output += chunk
+except OSError:
+    pass
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) % 256)
+EOF
+}
+
+test_ctrl_c() {
+  local list
+  for list in brew flatpak-install; do
+    printf 'first\nsecond\n' >"$SETUP/config/$list.txt"
+  done
+  local wait_for_it='trap "exit 1" INT; echo READY; sleep 1; exit 1'
+
+  install_env
+  stub timedatectl "$wait_for_it"
+  press_ctrl_c "$SETUP/install.sh"
+  check "stops install.sh" test "$?" = 130 -a -z "$(grep '^step' "$LOG")"
+
+  install_env
+  stub rpm
+  stub dnf "case \"\$*\" in *skip-unavailable*) $wait_for_it ;; esac"
+  press_ctrl_c "$SETUP/fedora.sh"
+  check "stops fedora.sh before it removes packages" test "$?" = 130 -a -z "$(grep '^dnf remove' "$LOG")"
+
+  install_env
+  stub dpkg
+  stub apt-cache 'echo "  Candidate: 1.0"'
+  stub apt-get "case \"\$*\" in *update) $wait_for_it ;; esac"
+  press_ctrl_c "$SETUP/ubuntu.sh"
+  check "stops ubuntu.sh" test "$?" = 130 -a -z "$(grep '^apt-get .*install' "$LOG")"
+
+  install_env
+  stub brew "$wait_for_it"
+  press_ctrl_c "$SETUP/brew.sh"
+  check "stops brew.sh" test "$?" = 130 -a "$(grep -c '^brew install' "$LOG")" = 1
+
+  install_env
+  stub flatpak "case \"\$1\" in info) exit 1 ;; install) $wait_for_it ;; esac"
+  press_ctrl_c "$SETUP/flatpak.sh"
+  check "stops flatpak.sh" test "$?" = 130 -a "$(grep -c '^flatpak install' "$LOG")" = 1
 }
 
 test_install_shell() {

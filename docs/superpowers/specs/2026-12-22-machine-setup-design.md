@@ -102,9 +102,10 @@ O `brew.txt` lista chezmoi, topgrade, witr e asdf; o `brew.sh` pula os que já t
 - **Falhas:** as etapas 1, 2, 5 e 6 interrompem o script. As outras avisam e seguem. No fim sai um
   resumo do que falhou, e o código de saída é diferente de zero se algo falhou.
 - **Flatpaks um a um**, sempre do Flathub, para um app removido (o IRPF muda todo ano) não travar os outros.
-- **Dotfiles existentes:** a distro já cria um `.bashrc`, e sem terminal o `chezmoi apply` o pula
-  em silêncio. Logo após clonar o repo, o apply usa `--force`; nas execuções seguintes, não, para
-  preservar edições locais.
+- **Dotfiles existentes:** o `chezmoi apply` já substitui o `.bashrc` criado pela distro. Um arquivo
+  editado depois que o chezmoi o escreveu fica como está, sem perguntar, e os outros são aplicados
+  (`--no-tty --keep-going`); a etapa aparece no resumo.
+- **Ctrl+C** para tudo, mesmo que o comando em execução trate o sinal, como o dnf faz.
 - **`curl | bash`:** o corpo fica numa função chamada na última linha, para um download cortado não
   executar pela metade. O que precisa de teclado lê de `/dev/tty`.
 

@@ -1,6 +1,9 @@
 #!/bin/bash
 # Runs install.sh from scratch in a container, with short package lists.
 # Usage: container.sh fedora|ubuntu   (needs podman, takes several minutes)
+#
+# Runs without a terminal and with passwordless sudo, so it does not cover the
+# sudo prompt, the GitHub login or Ctrl-C. unit.sh covers the last two.
 
 distro="$1"
 case "$distro" in
@@ -22,6 +25,7 @@ esac
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 work="$(mktemp -d)"
+logs="$(mktemp -d -t "dotfiles-test-$distro-XXXXXX")"
 name="dotfiles-test-$distro-$$"
 status=0
 trap 'podman rm -f "$name" >/dev/null 2>&1; rm -rf "$work"' EXIT
@@ -69,10 +73,10 @@ failed_steps() {
 
 as_user cp -r /src dotfiles
 
-echo "$distro: first run, log in $PWD/$name-1.log"
-as_user bash <"$work/repo/setup/install.sh" >"$name-1.log" 2>&1
-check "finishes" grep -qE '^(Finished|All done)' "$name-1.log"
-check "no unexpected failure" test -z "$(failed_steps "$name-1.log")"
+echo "$distro: first run, log in $logs/1.log"
+as_user bash <"$work/repo/setup/install.sh" >"$logs/1.log" 2>&1
+check "finishes" grep -qE '^(Finished|All done)' "$logs/1.log"
+check "no unexpected failure" test -z "$(failed_steps "$logs/1.log")"
 for tool in node npx asdf chezmoi fish starship topgrade fd witr; do
   if [ "$tool $distro" != "fd fedora" ]; then
     check "$tool works in fish" as_user fish -lc "$tool --version"
@@ -86,12 +90,14 @@ check "installs every skill" as_user bash -c \
 check "fish is the login shell" as_user bash -c 'getent passwd tester | grep -q /fish$'
 check "installs the flatpak" as_user flatpak info org.gtk.Gtk3theme.Breeze
 
-echo "$distro: second run, log in $PWD/$name-2.log"
-as_user bash -c 'echo "# local edit" >>.bashrc'
-as_user bash <"$work/repo/setup/install.sh" >"$name-2.log" 2>&1
-check "finishes" grep -qE '^(Finished|All done)' "$name-2.log"
+echo "$distro: second run, log in $logs/2.log"
+as_user bash -c 'echo "# local edit" >>.bashrc
+  echo "# new version" >>.local/share/chezmoi/home/dot_config/topgrade.toml'
+as_user bash <"$work/repo/setup/install.sh" >"$logs/2.log" 2>&1
+check "finishes" grep -qE '^(Finished|All done)' "$logs/2.log"
 check "keeps a local edit" as_user grep -qx '# local edit' .bashrc
-check "only reports that edit" test "$(failed_steps "$name-2.log")" = Dotfiles
-check "does not reinstall Homebrew" test -z "$(grep 'Installation successful' "$name-2.log")"
+check "still applies the other dotfiles" as_user grep -qx '# new version' .config/topgrade.toml
+check "only reports that edit" test "$(failed_steps "$logs/2.log")" = Dotfiles
+check "does not reinstall Homebrew" test -z "$(grep 'Installation successful' "$logs/2.log")"
 
 exit "$status"

@@ -71,13 +71,9 @@ repo_path() {
 }
 
 apply_dotfiles() {
-  local options=()
-  # The distro creates files such as .bashrc, and without a terminal chezmoi
-  # skips the ones it did not write. Overwrite them only the first time.
-  if [ "$(chezmoi state get-bucket --bucket=entryState)" = "{}" ]; then
-    options=(--force)
-  fi
-  chezmoi apply "${options[@]}"
+  # Replaces the files the distro created, such as .bashrc. For a file edited
+  # after chezmoi wrote it, keeps the edit and goes on instead of asking.
+  chezmoi apply --no-tty --keep-going
   if ! chezmoi verify; then
     echo "warning: some dotfiles were not applied, see: chezmoi status" >&2
     return 1
@@ -103,6 +99,8 @@ use_fish() {
 main() {
   # The rest of the script comes from stdin, which no command should read.
   exec </dev/null
+  # Stop at Ctrl-C even if the running command handles it and exits normally.
+  trap 'exit 130' INT
 
   local distro repo
   # shellcheck source=/dev/null

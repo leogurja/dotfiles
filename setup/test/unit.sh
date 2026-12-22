@@ -107,6 +107,47 @@ test_flatpak() {
   check "names what failed" grep -q '^warning: gone.app' "$HOME/err"
 }
 
+test_fedora() {
+  local status
+  stub dnf
+  stub rpm 'case "$*" in "-E %fedora") echo 44 ;; *gone) exit 1 ;; esac'
+  printf 'steam\n\ngone' >"$SETUP/config/fedora-install.txt"
+  bash "$SETUP/fedora.sh" 2>"$HOME/err"
+  status=$?
+  check "enables the COPRs" test "$(grep -cE '^dnf copr enable -y (atim/starship|lilay/topgrade)$' "$LOG")" = 2
+  check "enables RPM Fusion" grep -q 'rpmfusion-free-release-44.*rpmfusion-nonfree-release-44' "$LOG"
+  check "installs in one transaction" grep -q '^dnf install -y --skip-unavailable steam gone$' "$LOG"
+  check "removes unwanted packages" grep -q '^dnf remove -y .*firefox.*libreoffice-\*' "$LOG"
+  check "reports failure" test "$status" = 1
+  check "names what was not installed" grep -q '^warning: gone' "$HOME/err"
+}
+
+test_fedora_ok() {
+  stub dnf
+  stub rpm
+  bash "$SETUP/fedora.sh" >/dev/null
+  check "succeeds when everything is installed" test "$?" = 0
+}
+
+test_ubuntu() {
+  local status
+  stub dpkg
+  stub apt-get
+  # Like the real one, translates its output unless told otherwise.
+  stub apt-cache '[ "$LC_ALL" = C ] || { echo "  Candidato: 1.0"; exit; }
+case "$2" in gone) ;; virtual) echo "  Candidate: (none)" ;; *) echo "  Candidate: 1.0" ;; esac'
+  printf 'fish\n\nvirtual\ngone' >"$SETUP/config/ubuntu-install.txt"
+  bash "$SETUP/ubuntu.sh" 2>"$HOME/err"
+  status=$?
+  check "enables i386 before updating" test "$(grep -n '^dpkg --add-architecture i386' "$LOG" | cut -d: -f1)" -lt "$(grep -n '^apt-get .*update' "$LOG" | cut -d: -f1)"
+  check "installs only what is available" grep -q '^apt-get .*install -y fish$' "$LOG"
+  check "waits for other apt processes" grep -q '^apt-get .*DPkg::Lock::Timeout=.* install' "$LOG"
+  check "links fd" test "$(readlink "$HOME/.local/bin/fd")" = /usr/bin/fdfind
+  check "reports failure" test "$status" = 1
+  check "names the missing package" grep -q '^warning: gone' "$HOME/err"
+  check "names the package without a version" grep -q '^warning: virtual' "$HOME/err"
+}
+
 for name in $(compgen -A function test_); do
   if [[ "$name" == *"${1:-}"* ]]; then
     run_test "$name"

@@ -36,6 +36,8 @@ Ubuntu (26.10 em diante), com qualquer desktop. Hoje o `scripts/bootstrap.sh` s�
 3. dnf ou apt
 4. Homebrew, só para o que sobrar
 
+Exceção: o Steam vem do pacote da distro, porque o Flatpak dele não funciona tão bem.
+
 `go install` foi avaliado e funciona para o asdf e o witr, mas o Homebrew foi preferido.
 
 ## Arquivos
@@ -90,8 +92,9 @@ pela etapa `gearlever`.
 6. **Repo:** `chezmoi init leogurja`, sem aplicar ainda. Se já existe, usa o que está lá.
 7. **Pacotes da distro.**
    - Fedora: ajusta o `dnf.conf`, ativa os COPRs (starship e topgrade) e o RPM Fusion (free e
-     nonfree), instala `fedora-install.txt` e remove `fedora-remove.txt`.
-   - Ubuntu: instala `ubuntu-install.txt` e cria o link do `fd`.
+     nonfree, de onde vem o Steam), instala `fedora-install.txt` e remove `fedora-remove.txt`.
+   - Ubuntu: ativa a arquitetura i386 (exigida pelo Steam), instala `ubuntu-install.txt` e cria o
+     link do `fd`.
 8. **Homebrew:** instala de `brew.txt` o que ainda falta.
 9. **Node:** plugin nodejs do asdf, versão mais nova, definida como padrão do usuário.
 10. **Dotfiles:** `chezmoi apply`. Ele já instala as skills com `npx skills`, por isso vem depois do Node.
@@ -121,15 +124,15 @@ conferir numa máquina de verdade.
 - Etapa 11 (fish como shell padrão): sem ela, o terminal abre em bash.
 - As versões do apt podem ser antigas (gh 2.46 no Ubuntu); aceito em troca da atualização automática.
 - "Versão mais nova" do Node é a última, não a LTS.
-- Steam passa do dnf para o Flatpak, pela ordem de preferência, e com isso vale também no Ubuntu.
-  O RPM Fusion continua sendo ativado, como pedido.
-- Gamescope, `steam-devices`, `distrobox` e `podman-compose` continuam só na lista do Fedora.
+- No Ubuntu, o Steam vem do apt (`steam-installer`), pela mesma razão do dnf no Fedora.
+- Gamescope, `distrobox` e `podman-compose` continuam só na lista do Fedora.
 - A remoção de pacotes do Fedora também é automática, como já era no `bootstrap.sh`.
 - O `.tool-versions` não entra no repo, para cada máquina pegar a versão mais nova.
 
 ## Falta conferir na implementação
 
 - Se o Gear Lever integra e registra a fonte de atualização sem sessão gráfica.
+- Se o `steam-installer` instala sem perguntas no Ubuntu 26.10.
 - Se os AppImages precisam de `libfuse2` no Ubuntu.
 
 ## A cargo de quem implementa

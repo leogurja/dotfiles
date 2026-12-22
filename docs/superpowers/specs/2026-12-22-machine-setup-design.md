@@ -17,7 +17,6 @@ distro nem desktop. Hoje o `scripts/bootstrap.sh` só funciona no Fedora e exige
 **Fora do escopo**
 - Outros gerenciadores de pacotes, distros imutáveis, rodar como root.
 - Configurar o desktop (GNOME, KDE).
-- Steam, gamescope e remoção de apps: ficam em `setup/fedora.sh`, manual.
 
 **Seria um fracasso se** uma etapa falhasse em silêncio, ou se um app fora do ar impedisse o resto.
 
@@ -37,7 +36,7 @@ setup/
   flatpak.sh      Flathub + apps
   brew.sh         pacotes do Homebrew
   node.sh         asdf + nodejs
-  fedora.sh       extra manual, só Fedora
+  fedora.sh       RPM Fusion, dnf e remoções; só Fedora
   dump.sh         regrava as listas a partir da máquina
   dump/
   config/
@@ -49,7 +48,8 @@ Os consertos avulsos (`fix-pwa-icons`, `gdm-display-settings`, trackpad) continu
 O README passa a mostrar o comando acima.
 
 **`brew.txt`:** asdf, chezmoi, cloc, fd, fish, gh, ripgrep, starship, topgrade, witr.
-Os que estavam em `fedora-install.txt` saem de lá, junto com os COPRs do starship e do topgrade.
+Os que estavam em `fedora-install.txt` saem de lá. **Em aberto:** os COPRs (starship e topgrade)
+só fazem sentido se, no Fedora, esses dois vierem do dnf em vez do Homebrew.
 Nada é desinstalado das máquinas atuais.
 
 ## Etapas
@@ -61,11 +61,14 @@ Nada é desinstalado das máquinas atuais.
 4. **Homebrew**, e por ele chezmoi e gh.
 5. **GitHub:** `gh auth login`, pulado se já houver login. Sem terminal, avisa e segue.
 6. **Repo:** `chezmoi init leogurja`, sem aplicar ainda. Se já existe, usa o que está lá.
-7. **Pacotes** de `brew.txt`.
-8. **Node:** plugin nodejs do asdf, versão mais nova, definida como padrão do usuário.
-9. **Dotfiles:** `chezmoi apply`. Ele já instala as skills com `npx skills`, por isso vem depois do Node.
-10. **Shell padrão:** fish do Homebrew, registrado em `/etc/shells`. Pulado se o shell já é um fish.
-11. **Flatpaks** por último, por ser a parte mais demorada.
+7. **Fedora**, só se `ID=fedora` em `/etc/os-release`; nas outras distros, inclusive derivadas,
+   é pulada. Roda `fedora.sh`: ajusta o `dnf.conf`, ativa o RPM Fusion (free e nonfree, exigido
+   pelo Steam), instala `fedora-install.txt` e remove `fedora-remove.txt`.
+8. **Pacotes** de `brew.txt`.
+9. **Node:** plugin nodejs do asdf, versão mais nova, definida como padrão do usuário.
+10. **Dotfiles:** `chezmoi apply`. Ele já instala as skills com `npx skills`, por isso vem depois do Node.
+11. **Shell padrão:** fish do Homebrew, registrado em `/etc/shells`. Pulado se o shell já é um fish.
+12. **Flatpaks** por último, por ser a parte mais demorada.
 
 ## Regras
 
@@ -86,9 +89,10 @@ conferir numa máquina de verdade.
 
 ## Decisões minhas, para conferir
 
-- Etapa 10 (fish como shell padrão): sem ela, o terminal abre em bash, sem Homebrew no PATH.
+- Etapa 11 (fish como shell padrão): sem ela, o terminal abre em bash, sem Homebrew no PATH.
 - "Versão mais nova" do Node é a última, não a LTS.
 - `distrobox` e `podman-compose` continuam só na lista do Fedora.
+- A remoção de pacotes do Fedora também é automática, como já era no `bootstrap.sh`.
 - O `.tool-versions` não entra no repo, para cada máquina pegar a versão mais nova.
 
 ## A cargo de quem implementa

@@ -18,6 +18,7 @@ Ubuntu (26.10 em diante), com qualquer desktop. Hoje o `scripts/bootstrap.sh` s�
 **Fora do escopo**
 - Outras distros (o script para com um aviso), Fedora Atomic, rodar como root.
 - Configurar o desktop (GNOME, KDE).
+- AppImages: a preferência por eles continua, mas não são gerenciados por este repo.
 
 **Seria um fracasso se** uma etapa falhasse em silêncio, ou se um app fora do ar impedisse o resto.
 
@@ -50,12 +51,11 @@ setup/
   brew.sh         completa pelo Homebrew o que faltou
   node.sh         asdf + nodejs
   flatpak.sh      Flathub + apps
-  appimage.sh     baixa AppImages e integra pelo Gear Lever
   dump.sh         regrava as listas a partir da máquina
   dump/
   config/
     fedora-install.txt  fedora-remove.txt  ubuntu-install.txt
-    brew.txt  flatpak-install.txt  appimage.txt
+    brew.txt  flatpak-install.txt
 ```
 
 `packages/`, `scripts/setup/`, `scripts/dump*` e `scripts/bootstrap.sh` deixam de existir.
@@ -74,12 +74,7 @@ O README passa a mostrar o comando acima.
 
 O `brew.txt` lista chezmoi, topgrade, witr e asdf; o `brew.sh` pula os que já têm comando no sistema.
 
-**AppImages** (`appimage.txt`, uma linha por app com repo do GitHub e nome do arquivo): Orca
-(`stablyai/orca`) e T3 Code (`pingdotgg/t3code`). O `appimage.sh` baixa a última release, integra
-com `gearlever --integrate -y` e registra o GitHub como fonte de atualização. Só x86_64.
-
-**Atualização:** o `topgrade` cobre tudo: dnf/apt, Homebrew, Flatpak, asdf e AppImages, estes
-pela etapa `gearlever`.
+**Atualização:** o `topgrade` cobre tudo: dnf/apt, Homebrew, Flatpak e asdf.
 
 ## Etapas
 
@@ -87,7 +82,8 @@ pela etapa `gearlever`.
    Pede o sudo uma vez e o mantém ativo até o fim.
 2. **Pacotes base** pelo gerenciador da distro: curl, git, flatpak, gh e o que o Homebrew exige para compilar.
 3. **Relógio:** `timedatectl set-local-rtc 1` (dual boot com Windows).
-4. **GitHub:** `gh auth login`, pulado se já houver login. Sem terminal, avisa e segue.
+4. **GitHub:** `gh auth login` por HTTPS, pulado se já houver login. Sem terminal, avisa e segue.
+   O git usa o token do `gh` (configurado em `~/.config/git/config`), então não pede senha nem chave SSH.
 5. **Homebrew**, sempre instalado por causa do asdf. Chezmoi vem do dnf ou, no Ubuntu, dele.
 6. **Repo:** `chezmoi init leogurja`, sem aplicar ainda. Se já existe, usa o que está lá.
 7. **Pacotes da distro.**
@@ -100,7 +96,6 @@ pela etapa `gearlever`.
 10. **Dotfiles:** `chezmoi apply`. Ele já instala as skills com `npx skills`, por isso vem depois do Node.
 11. **Shell padrão:** o fish instalado. Pulado se o shell já é um fish.
 12. **Flatpaks**, no fim por ser a parte mais demorada.
-13. **AppImages**, depois dos flatpaks porque o Gear Lever é um deles.
 
 ## Regras
 
@@ -131,9 +126,7 @@ conferir numa máquina de verdade.
 
 ## Falta conferir na implementação
 
-- Se o Gear Lever integra e registra a fonte de atualização sem sessão gráfica.
 - Se o `steam-installer` instala sem perguntas no Ubuntu 26.10.
-- Se os AppImages precisam de `libfuse2` no Ubuntu.
 
 ## A cargo de quem implementa
 

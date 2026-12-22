@@ -15,21 +15,21 @@ mostra um resumo no fim.
 ## Global Constraints
 
 - Só `ID=fedora` e `ID=ubuntu`; qualquer outro para no começo com aviso. Recusa root.
-- Preferência: Flatpak, AppImage, dnf/apt, Homebrew. Exceção: Steam pelo pacote da distro.
+- Preferência: Flatpak, dnf/apt, Homebrew. AppImages ficam fora do repo. Exceção: Steam pelo pacote da distro.
 - Scripts em inglês, `#!/bin/bash`, executáveis, sem avisos no `shellcheck`.
 - Contrato dos scripts de `setup/`: rodam de qualquer diretório; saem com 0 se tudo deu certo e 1 se
   algum item falhou; um item que falha escreve `warning: <item>: <motivo>` no stderr e não impede os outros.
 - Listas: um item por linha. Linha vazia é ignorada, e a última linha vale mesmo sem `\n` no fim.
 - Cada script acha a pasta por `config="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config"`.
-- Nenhum teste toca a home, os pacotes ou o Gear Lever reais.
+- Nenhum teste toca a home, nem os pacotes reais.
 - Commits locais; push só quando o Leonardo pedir.
 
 ## Review Focus
 
-1. Primeira execução interrompida depois do clone: a segunda ainda precisa sobrescrever o `.bashrc` da distro (Task 5).
-2. Download do `install.sh` cortado no meio: nada pode executar (Task 5).
-3. Senha do sudo errada ou cancelada: para antes de instalar qualquer coisa (Task 5).
-4. Homebrew instalado, mas fora do PATH (bash recém-aberto): usa o existente, não reinstala (Task 5).
+1. Primeira execução interrompida depois do clone: a segunda ainda precisa sobrescrever o `.bashrc` da distro (Task 4).
+2. Download do `install.sh` cortado no meio: nada pode executar (Task 4).
+3. Senha do sudo errada ou cancelada: para antes de instalar qualquer coisa (Task 4).
+4. Homebrew instalado, mas fora do PATH (bash recém-aberto): usa o existente, não reinstala (Task 4).
 5. Lista sem `\n` final ou com linha vazia: nenhum item perdido nem comando com nome vazio (Task 2).
 
 ---
@@ -39,11 +39,11 @@ mostra um resumo no fim.
 **Files:**
 - Move: `packages/{brew,fedora-install,fedora-remove,flatpak-install}.txt` → `setup/config/`
 - Move: `scripts/setup/{brew,fedora,flatpak}.sh` → `setup/`; `scripts/dump.sh` → `setup/dump.sh`; `scripts/dump/` → `setup/dump/`
-- Create: `setup/config/ubuntu-install.txt`, `setup/config/appimage.txt`, `setup/test/unit.sh`
+- Create: `setup/config/ubuntu-install.txt`, `setup/test/unit.sh`
 - Modify: `setup/dump.sh`, `setup/dump/flatpaks.sh`
 
 **Interfaces:**
-- Produces: as seis listas em `setup/config/`; e, em `setup/test/unit.sh`:
+- Produces: as cinco listas em `setup/config/`; e, em `setup/test/unit.sh`:
   - `stub <comando> [corpo]`: cria o comando falso em `$BIN` (primeiro no PATH). Cada chamada grava `<comando> <args>` em `$LOG` e depois executa o corpo.
   - `check <descrição> <comando...>`: conta e imprime `ok`/`FAIL`. O arquivo sai com 1 se houve `FAIL`.
   - Cada teste é uma função `test_*`, rodada num subshell com `HOME`, `BIN`, `LOG` e uma cópia de `setup/` (em `$SETUP`) novos. `unit.sh <filtro>` roda só os nomes que contêm o filtro.
@@ -55,14 +55,6 @@ mostra um resumo no fim.
 `ubuntu-install.txt`: `cloc fd-find fish gh ripgrep starship steam-devices steam-installer witr`
 `fedora-install.txt`: `chezmoi cloc curl distrobox fd-find fish gamescope gcc-c++ gh git make podman-compose python3-devel ripgrep starship steam steam-devices topgrade`
 (um item por linha). `fedora-remove.txt` e `flatpak-install.txt` não mudam.
-
-`appimage.txt`, com repo, arquivo da release e padrão do nome instalado pelo Gear Lever. O padrão
-existe porque o T3 Code passou de "(Alpha)" para "(Beta)" e isso muda o nome do arquivo:
-
-```
-stablyai/orca orca-linux.AppImage orca
-pingdotgg/t3code T3-Code-x86_64.AppImage t3_code*
-```
 
 - [ ] **Step 2: Escrever o harness e o teste do dump**
 
@@ -139,7 +131,7 @@ test_flatpak() {
 
 - [ ] **Step 3: Implementar**
 
-- `brew.sh`: o nome da fórmula é o nome do comando. A instalação do próprio Homebrew sai daqui (vai para a Task 5).
+- `brew.sh`: o nome da fórmula é o nome do comando. A instalação do próprio Homebrew sai daqui (vai para a Task 4).
 - `node.sh`: um `asdf` que falha encerra com 1.
 - `flatpak.sh`: remote e apps em nível de sistema, com `sudo`. Depois do `remote-add`, roda
   `flatpak remote-modify --enable flathub`, porque o Fedora pode trazê-lo desativado. Instala com
@@ -199,68 +191,29 @@ test_ubuntu() {
 
 - [ ] **Step 5: Commit** — `git commit -m "Set up Fedora and Ubuntu packages"`
 
-### Task 4: `appimage.sh`
-
-**Files:**
-- Create: `setup/appimage.sh`
-- Test: `setup/test/unit.sh`
-
-**Interfaces:**
-- Consumes: `appimage.txt` (repo, arquivo, padrão)
-- Produces: `setup/appimage.sh`, sem argumentos. Requer o flatpak `it.mijorus.gearlever`.
-
-- [ ] **Step 1: Escrever o teste**
-
-```bash
-test_appimage() {
-  printf 'o/new new.AppImage new\no/old old.AppImage old_*\no/bad bad.AppImage bad\n' >"$SETUP/config/appimage.txt"
-  mkdir -p "$HOME/AppImages"; touch "$HOME/AppImages/old_alpha.appimage"
-  stub curl 'case "$*" in *o/bad*) exit 22 ;; esac; while [ "$1" != -o ]; do shift; done; touch "$2"'
-  stub flatpak 'case "$*" in *--integrate*) touch "$HOME/AppImages/new.appimage" ;; esac'
-  bash "$SETUP/appimage.sh" 2>"$HOME/err"; local status=$?
-  check "downloads the latest release" grep -q 'https://github.com/o/new/releases/latest/download/new.AppImage' "$LOG"
-  check "integrates without asking" grep -qE 'flatpak run it.mijorus.gearlever --integrate \S+new.AppImage -y' "$LOG"
-  check "does not download what is installed" test -z "$(grep 'curl.*o/old' "$LOG")"
-  check "sets the source even when installed" grep -qF -- "--set-update-source $HOME/AppImages/old_alpha.appimage --manager GithubUpdater repo=o/old repo_filename=old.AppImage allow_prereleases=false" "$LOG"
-  check "reports a failed download" test "$status" = 1 -a -n "$(grep '^warning: o/bad' "$HOME/err")"
-}
-```
-
-- [ ] **Step 2: Rodar e ver falhar** — `bash setup/test/unit.sh appimage`
-
-- [ ] **Step 3: Implementar**
-
-Instalado é existir `~/AppImages/<padrão>.appimage`. A fonte só pode ser registrada depois de integrar,
-com o caminho final, porque o Gear Lever a guarda pelo hash do caminho. Download em `mktemp -d`,
-apagado no fim. Fora de `x86_64`: aviso e saída 1. Gear Lever ausente: aviso e saída 1.
-
-- [ ] **Step 4: Rodar e ver passar** — `bash setup/test/unit.sh && shellcheck setup/*.sh`
-
-- [ ] **Step 5: Commit** — `git commit -m "Install AppImages through Gear Lever"`
-
-### Task 5: `install.sh`
+### Task 4: `install.sh`
 
 **Files:**
 - Create: `setup/install.sh`
 - Delete: `scripts/bootstrap.sh`
-- Modify: `README.md` (seções Setup e Packages)
+- Modify: `README.md` (seções Setup e Packages), `home/dot_config/git/config`
 - Test: `setup/test/unit.sh`
 
 **Interfaces:**
-- Consumes: `fedora.sh`, `ubuntu.sh`, `brew.sh`, `node.sh`, `flatpak.sh`, `appimage.sh`, pelo contrato das Global Constraints.
+- Consumes: `fedora.sh`, `ubuntu.sh`, `brew.sh`, `node.sh`, `flatpak.sh`, pelo contrato das Global Constraints.
 - Produces: `setup/install.sh`. Variáveis para teste: `DOTFILES_REPO` (padrão `leogurja`), `OS_RELEASE` (padrão `/etc/os-release`) e `BREW_PREFIX` (padrão `/home/linuxbrew/.linuxbrew`).
 
 - [ ] **Step 1: Escrever os testes**
 
 O helper `install_env` zera `$BIN` e `$LOG`, recria os stubs padrão e cria um `OS_RELEASE` com `ID=fedora`, um `$BREW_PREFIX/bin/brew` falso, stubs de
 `dnf timedatectl gh getent usermod id`, e um `chezmoi` falso cujo
-`git -- rev-parse --show-toplevel` devolve um repo com os seis scripts trocados por
+`git -- rev-parse --show-toplevel` devolve um repo com os cinco scripts trocados por
 `echo "step <nome>" >>"$LOG"`. `run_install` roda `setsid bash <"$SETUP/install.sh"`, portanto sem terminal.
 
 ```bash
 test_install_order() {
   install_env; run_install
-  check "steps in order" diff <(printf 'step %s\n' fedora brew node flatpak appimage) <(grep '^step' "$LOG")
+  check "steps in order" diff <(printf 'step %s\n' fedora brew node flatpak) <(grep '^step' "$LOG")
   check "dotfiles after node" test "$(grep -n '^chezmoi apply' "$LOG" | cut -d: -f1)" -gt "$(grep -n '^step node' "$LOG" | cut -d: -f1)"
   check "sets the clock" grep -qx 'timedatectl set-local-rtc 1' "$LOG"
 }
@@ -280,7 +233,7 @@ test_install_truncated() {
 test_install_continues() {
   install_env; echo 'echo "step node" >>"$LOG"; exit 1' >"$REPO/setup/node.sh"
   out=$(run_install 2>&1); local status=$?
-  check "later steps still run" grep -qx 'step appimage' "$LOG"
+  check "later steps still run" grep -qx 'step flatpak' "$LOG"
   check "exits nonzero and names the step" test "$status" = 1 -a -n "$(tail -5 <<<"$out" | grep Node)"
 }
 test_install_first_apply() {
@@ -307,7 +260,7 @@ guarda o nome em `failed` se falhar. Na ordem do spec:
 1. Checagens; `sudo -v`; renovação do sudo em segundo plano, encerrada por `trap … EXIT`.
 2. Pacotes base (fatal). Fedora: `curl git flatpak gh chezmoi gcc gcc-c++ make procps-ng file`. Ubuntu: `curl git flatpak gh build-essential procps file`.
 3. Relógio.
-4. `gh auth status`; se falhar e `/dev/tty` abrir, `gh auth login --hostname github.com --git-protocol https --web </dev/tty`. Https porque o clone do chezmoi é https e assim o `git push` funciona sem chave SSH.
+4. `gh auth status`; se falhar e `/dev/tty` abrir, `gh auth login --hostname github.com --git-protocol https --web </dev/tty`. `home/dot_config/git/config` ganha `!gh auth git-credential` como credencial de github.com e gist.github.com, para o git usar o token do `gh` sem pedir senha.
 5. Homebrew (fatal): instala só se `$BREW_PREFIX/bin/brew` não existe, com `NONINTERACTIVE=1` e o instalador oficial. Carrega `brew shellenv`. Sem `chezmoi`, `brew install chezmoi`.
 6. Repo (fatal): `chezmoi init "$DOTFILES_REPO"` se `chezmoi git -- rev-parse --show-toplevel` falhar.
 7. `fedora.sh` ou `ubuntu.sh`; depois `brew.sh`.
@@ -315,7 +268,7 @@ guarda o nome em `failed` se falhar. Na ordem do spec:
 9. Dotfiles: `--force` só se `chezmoi state get-bucket --bucket=entryState` devolver `{}`. Em seguida
    `chezmoi verify`; se falhar, a etapa conta como falha, porque sem terminal o apply pula arquivos em silêncio.
 10. Shell: pulado se o de `getent passwd` termina em `/fish`. Senão registra `command -v fish` em `/etc/shells` se faltar e roda `sudo usermod -s`.
-11. `flatpak.sh`, `appimage.sh`, resumo das falhas e aviso para sair e entrar de novo na sessão.
+11. `flatpak.sh`, resumo das falhas e aviso para sair e entrar de novo na sessão.
 
 README: Setup mostra o comando do spec e diz que serve para Fedora e Ubuntu e pode ser repetido; Packages
 aponta para `setup/config/` e `./setup/dump.sh`.
@@ -327,7 +280,7 @@ Expected: tudo `ok`; shellcheck e grep sem saída
 
 - [ ] **Step 5: Commit** — `git commit -m "Add one-command machine setup"`
 
-### Task 6: Teste de ponta a ponta em containers
+### Task 5: Teste de ponta a ponta em containers
 
 **Files:**
 - Create: `setup/test/container.sh`
@@ -341,14 +294,14 @@ Expected: tudo `ok`; shellcheck e grep sem saída
 Imagens `registry.fedoraproject.org/fedora:44` e `docker.io/library/ubuntu:26.10`, com systemd
 (`--systemd=always`) e um usuário comum com sudo sem senha. Dentro do container, uma cópia do repo
 commitada com listas curtas: `fish starship topgrade` (Fedora) ou `fish starship fd-find` (Ubuntu),
-`witr` e `asdf` no Homebrew, um flatpak pequeno e `appimage.txt` vazio. `DOTFILES_REPO` aponta para
+`witr` e `asdf` no Homebrew e um flatpak pequeno. `DOTFILES_REPO` aponta para
 ela. Roda em segundo plano com log em arquivo e nome de container próprio, removido no fim.
 
 Checagens depois de `bash <install.sh`, como o usuário:
 - `node`, `npx`, `asdf`, `chezmoi`, `fish`, `starship` e `topgrade` respondem a `--version` num `fish -lc`
 - `~/.bashrc` é igual a `home/dot_bashrc`, e `~/.agents/skills` tem 49 pastas
 - o shell em `/etc/passwd` termina em `/fish`
-- o resumo só cita etapas que não funcionam em container: login do GitHub, relógio e, se o sandbox impedir, flatpak e AppImage
+- o resumo só cita etapas que não funcionam em container: login do GitHub, relógio e, se o sandbox impedir, flatpak
 - a segunda execução termina, não reinstala o Homebrew nem usa `--force`
 
 - [ ] **Step 2: Rodar as duas distros ao mesmo tempo**
@@ -356,14 +309,9 @@ Checagens depois de `bash <install.sh`, como o usuário:
 Run: `bash setup/test/container.sh fedora & bash setup/test/container.sh ubuntu & wait`
 Expected: as duas com 0. Corrigir nos scripts o que falhar, com um teste em `unit.sh` para cada correção.
 
-- [ ] **Step 3: Conferir os AppImages nesta máquina, só com autorização do Leonardo**
-
-Run: `bash setup/appimage.sh && flatpak run it.mijorus.gearlever --list-updates`
-Expected: nada é baixado, porque os dois já existem; Orca e T3 Code passam a listar uma atualização.
-
-- [ ] **Step 4: Commit** — `git commit -m "Test the machine setup in containers"`
+- [ ] **Step 3: Commit** — `git commit -m "Test the machine setup in containers"`
 
 ## Só dá para conferir depois
 
 - O comando com a URL do GitHub: depois do push.
-- Login do GitHub, relógio, Steam e Gear Lever do zero: na próxima máquina real.
+- Login do GitHub, relógio, e Steam do zero: na próxima máquina real.

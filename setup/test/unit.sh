@@ -14,7 +14,7 @@ failures="$work/failures"
 # "command not found" instead of touching the machine.
 mkdir "$work/tools"
 for tool in bash basename cat chmod cp cut diff dirname env grep head ln mkdir mktemp mv \
-  readlink rm sed setsid sleep sort tail tee touch tr true uname wc; do
+  python3 readlink rm sed setsid sleep sort tail tee touch tr true uname wc; do
   ln -s "$(type -P "$tool")" "$work/tools/$tool"
 done
 
@@ -22,6 +22,11 @@ done
 stub() {
   printf '#!/bin/bash\necho "%s $*" >>"$LOG"\n%s\n' "$1" "${2:-}" >"$BIN/$1"
   chmod +x "$BIN/$1"
+}
+
+# Runs the command, except that tee writes to $LOG instead of a system file.
+stub_sudo() {
+  stub sudo 'case "$1" in tee) cat >>"$LOG" ;; -v) ;; -n) "${@:2}" ;; *) "$@" ;; esac'
 }
 
 # check <description> <command...>: the command must succeed.
@@ -42,12 +47,12 @@ run_test() (
   LOG="$work/$1/log"
   SETUP="$work/$1/setup"
   PATH="$BIN:$work/tools"
-  export HOME BIN LOG PATH
+  export HOME BIN LOG SETUP PATH
   mkdir -p "$HOME" "$BIN"
   : >"$LOG"
   cp -r "$source_dir" "$SETUP"
   cd "$HOME" || exit 1
-  stub sudo 'if [ "$1" = tee ]; then cat >>"$LOG"; else "$@"; fi'
+  stub_sudo
   echo "$1"
   "$1"
 )
@@ -146,6 +151,181 @@ case "$2" in gone) ;; virtual) echo "  Candidate: (none)" ;; *) echo "  Candidat
   check "reports failure" test "$status" = 1
   check "names the missing package" grep -q '^warning: gone' "$HOME/err"
   check "names the package without a version" grep -q '^warning: virtual' "$HOME/err"
+}
+
+# install_env: a machine where everything was already set up, with bash as the
+# login shell. The scripts called by install.sh only record that they ran.
+install_env() {
+  rm -rf "$BIN" "$HOME/repo" "$HOME/brew"
+  mkdir -p "$BIN" "$HOME/repo/setup" "$HOME/brew/bin"
+  : >"$LOG"
+  export REPO="$HOME/repo" BREW_PREFIX="$HOME/brew" OS_RELEASE="$HOME/os-release"
+  export CHEZMOI_STATE='{"/x":{}}' LOGIN_SHELL=/bin/bash
+  echo ID=fedora >"$OS_RELEASE"
+  local name
+  for name in fedora ubuntu brew node flatpak; do
+    echo "echo 'step $name' >>\"\$LOG\"" >"$REPO/setup/$name.sh"
+  done
+  for name in dnf apt-get timedatectl gh usermod curl fish; do
+    stub "$name"
+  done
+  stub_sudo
+  stub id 'case "$1" in -u) echo 1000 ;; *) echo tester ;; esac'
+  stub getent 'echo "tester:x:1000:1000::/home/tester:$LOGIN_SHELL"'
+  stub brew '[ "$1" != shellenv ] || echo "export PATH=\"$BREW_PREFIX/bin:\$PATH\""'
+  mv "$BIN/brew" "$BREW_PREFIX/bin/brew"
+  stub chezmoi 'case "$*" in
+  "git -- rev-parse --show-toplevel") [ -e "$REPO/setup" ] && echo "$REPO" ;;
+  init*) mv "$HOME/remote" "$REPO" ;;
+  "state get-bucket --bucket=entryState") echo "$CHEZMOI_STATE" ;;
+esac'
+}
+
+# As in curl | bash, and without a terminal.
+run_install() {
+  setsid -w bash <"$SETUP/install.sh"
+}
+
+line_of() {
+  grep -n -m 1 "$1" "$LOG" | cut -d: -f1
+}
+
+test_install_order() {
+  install_env
+  run_install >"$HOME/out" 2>&1
+  check "succeeds" test "$?" = 0
+  check "steps in order" diff <(printf 'step %s\n' fedora brew node flatpak) <(grep '^step' "$LOG")
+  check "dotfiles after node" test "$(line_of '^chezmoi apply')" -gt "$(line_of '^step node')"
+  check "sets the clock" grep -qx 'timedatectl set-local-rtc 1' "$LOG"
+  check "changes the login shell" grep -qx "usermod -s $BIN/fish tester" "$LOG"
+
+  install_env
+  echo ID=ubuntu >"$OS_RELEASE"
+  run_install >/dev/null 2>&1
+  check "uses the Ubuntu script" diff <(printf 'step %s\n' ubuntu brew node flatpak) <(grep '^step' "$LOG")
+}
+
+test_install_refuses() {
+  install_env
+  echo ID=arch >"$OS_RELEASE"
+  run_install >/dev/null 2>&1
+  check "unsupported distro" test "$?" = 1
+  check "touches nothing on it" test -z "$(grep -E '^(sudo|dnf|step)' "$LOG")"
+
+  install_env
+  stub id 'echo 0'
+  run_install >/dev/null 2>&1
+  check "root" test "$?" = 1
+  check "touches nothing as root" test -z "$(grep -E '^(sudo|dnf|step)' "$LOG")"
+
+  install_env
+  stub sudo 'exit 1'
+  run_install >/dev/null 2>&1
+  check "sudo denied" test "$?" = 1
+  check "installs nothing without sudo" test -z "$(grep -E '^(sudo dnf|step|curl)' "$LOG")"
+}
+
+test_install_truncated() {
+  install_env
+  local size
+  size="$(wc -c <"$SETUP/install.sh")"
+  head -c "$((size - 2))" "$SETUP/install.sh" | bash 2>/dev/null
+  head -c "$((size - 10))" "$SETUP/install.sh" | bash 2>/dev/null
+  head -c "$((size / 2))" "$SETUP/install.sh" | bash 2>/dev/null
+  check "runs nothing" test "$size" -gt 0 -a ! -s "$LOG"
+}
+
+test_install_continues() {
+  install_env
+  echo 'echo "step node" >>"$LOG"; exit 1' >"$REPO/setup/node.sh"
+  run_install >"$HOME/out" 2>&1
+  check "exits nonzero" test "$?" = 1
+  check "later steps still run" grep -qx 'step flatpak' "$LOG"
+  check "names the step at the end" grep -q "^  - Node" "$HOME/out"
+  check "does not name the others" test "$(grep -c '^  - ' "$HOME/out")" = 1
+}
+
+test_install_fatal() {
+  install_env
+  stub dnf 'exit 1'
+  run_install >/dev/null 2>&1
+  check "base packages" test "$?" = 1 -a -z "$(grep -E '^(step|chezmoi apply)' "$LOG")"
+
+  install_env
+  rm "$BREW_PREFIX/bin/brew"
+  run_install >/dev/null 2>&1
+  check "Homebrew" test "$?" = 1 -a -z "$(grep -E '^(step|chezmoi apply)' "$LOG")"
+
+  install_env
+  rm -r "$REPO"
+  run_install >/dev/null 2>&1
+  check "dotfiles repo" test "$?" = 1 -a -z "$(grep -E '^(step|chezmoi apply)' "$LOG")"
+}
+
+test_install_repo() {
+  install_env
+  rm -rf "$HOME/remote"
+  mv "$REPO" "$HOME/remote"
+  run_install >/dev/null 2>&1
+  check "clones the dotfiles" grep -qx 'chezmoi init leogurja' "$LOG"
+  check "uses the clone" grep -qx 'step flatpak' "$LOG"
+
+  install_env
+  run_install >/dev/null 2>&1
+  check "keeps an existing clone" test -z "$(grep '^chezmoi init' "$LOG")"
+}
+
+test_install_apply() {
+  install_env
+  CHEZMOI_STATE='{}' run_install >/dev/null 2>&1
+  check "forces while nothing was ever applied" grep -qx 'chezmoi apply --force' "$LOG"
+
+  install_env
+  run_install >/dev/null 2>&1
+  check "keeps local edits afterwards" grep -qx 'chezmoi apply' "$LOG"
+
+  install_env
+  stub chezmoi 'case "$1" in git) echo "$REPO" ;; verify) exit 1 ;; esac'
+  run_install >"$HOME/out" 2>&1
+  check "notices files that were skipped" grep -q "^  - Dotfiles" "$HOME/out"
+}
+
+test_install_brew() {
+  install_env
+  run_install >/dev/null 2>&1
+  check "does not reinstall Homebrew" test -z "$(grep 'Homebrew/install' "$LOG")"
+
+  install_env
+  mv "$BREW_PREFIX/bin/brew" "$HOME/brew-stub"
+  stub curl 'echo "mv \"$HOME/brew-stub\" \"$BREW_PREFIX/bin/brew\""'
+  mv "$BIN/chezmoi" "$HOME/chezmoi-stub"
+  sed -i '$a [ "$*" != "install chezmoi" ] || mv "$HOME/chezmoi-stub" "$BREW_PREFIX/bin/chezmoi"' "$HOME/brew-stub"
+  run_install >/dev/null 2>&1
+  check "installs Homebrew" test "$?" = 0 -a -n "$(grep 'Homebrew/install' "$LOG")"
+  check "installs chezmoi when the distro has none" grep -qx 'brew install chezmoi' "$LOG"
+}
+
+test_install_login() {
+  install_env
+  stub gh '[ "$1 $2" != "auth status" ] || exit 1; [ -t 0 ] && echo "gh has a terminal" >>"$LOG"'
+  run_install >"$HOME/out" 2>&1
+  check "reports the login without a terminal" grep -q "^  - GitHub" "$HOME/out"
+  check "does not try it" test -z "$(grep '^gh auth login' "$LOG")"
+
+  : >"$LOG"
+  python3 -c 'import pty; pty.spawn(["bash", "-c", "bash <$SETUP/install.sh"])' >/dev/null 2>&1
+  check "logs in over HTTPS" grep -qx 'gh auth login --hostname github.com --git-protocol https --web' "$LOG"
+  check "gives it the terminal" grep -qx 'gh has a terminal' "$LOG"
+
+  install_env
+  run_install >/dev/null 2>&1
+  check "skips it when logged in" test -z "$(grep '^gh auth login' "$LOG")"
+}
+
+test_install_shell() {
+  install_env
+  LOGIN_SHELL=/usr/bin/fish run_install >/dev/null 2>&1
+  check "keeps a fish login shell" test -z "$(grep '^usermod' "$LOG")"
 }
 
 for name in $(compgen -A function test_); do

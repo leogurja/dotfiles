@@ -4,27 +4,15 @@ Fish, distrobox, starship and more — managed with [chezmoi](https://www.chezmo
 
 ## Setup
 
-1. Install chezmoi (`sudo dnf install chezmoi` or `brew install chezmoi`).
-2. Run `chezmoi init leogurja --apply`
-
-```toml
-# ~/.config/chezmoi/chezmoi.toml
-sourceDir = "/path/to/dotfiles"
-```
-
-The repo has `.chezmoiroot` → `home`, so only `home/` is the chezmoi source.
-
-3. Bootstrap packages + apply configs:
+On a new Fedora or Ubuntu (26.10 or later) machine:
 
 ```bash
-./scripts/bootstrap.sh
+curl -fsSL https://raw.githubusercontent.com/leogurja/dotfiles/master/setup/install.sh | bash
 ```
 
-Or apply dots only:
+It installs the packages, Homebrew, Node.js, these dotfiles, the agent skills and the Flatpaks, logs in to GitHub and makes fish the login shell. It is safe to run again, and each script in `setup/` also runs on its own.
 
-```bash
-chezmoi apply
-```
+For the dotfiles only, install chezmoi and run `chezmoi init leogurja --apply`. `.chezmoiroot` points to `home`, so only `home/` is the chezmoi source.
 
 ## Day to day
 
@@ -37,7 +25,9 @@ chezmoi diff
 
 ## Packages
 
-Lists under `packages/`; install scripts under `scripts/setup/`. Dump current state with `./scripts/dump.sh`.
+The lists are in `setup/config/`. Save the Flatpaks and fish config of this machine with `./setup/dump.sh`; the other lists are edited by hand. To add a package, prefer Flatpak for desktop apps, then dnf/apt, then Homebrew.
+
+Test the setup scripts with `./setup/test/unit.sh`.
 
 ## Agent skills
 

@@ -1,3 +1,3 @@
-function dev --wraps='cd $HOME/Desktop' --description 'alias dev cd $HOME/Desktop'
-  cd $HOME/Desktop $argv
+function dev --wraps='cd $HOME/Projetos' --description 'alias dev cd $HOME/Projetos'
+  cd $HOME/Projetos $argv
 end

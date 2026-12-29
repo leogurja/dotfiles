@@ -1,0 +1,6 @@
+# Trackpad pirata que se identifica como Apple Magic Trackpad (05ac:0265).
+# O kernel o entrega ao driver magicmouse, que nao entende o protocolo dele.
+# Na verdade ele e um Windows Precision Touchpad: move a interface de
+# touchpad (grupo HID 0004) para o hid-multitouch.
+# O original da Apple tem nome de fabricante; o pirata aparece como "HID 05ac:0265".
+ACTION=="bind", SUBSYSTEM=="hid", DRIVER=="magicmouse", ENV{HID_ID}=="0003:000005AC:00000265", ENV{HID_NAME}=="HID 05ac:0265", ENV{MODALIAS}=="hid:b0003g0004*", RUN+="/bin/sh -c 'echo %k > /sys/bus/hid/drivers/magicmouse/unbind; echo %k > /sys/bus/hid/drivers/hid-multitouch/bind'"

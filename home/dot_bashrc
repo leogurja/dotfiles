@@ -1,3 +1,4 @@
+# shellcheck disable=SC2148
 # If not running interactively, don't do anything
 case $- in
     *i*) ;;
@@ -70,6 +71,7 @@ esac
 
 # enable color support of ls and also add handy aliases
 if [ -x /usr/bin/dircolors ]; then
+    # shellcheck disable=SC2015
     test -r ~/.dircolors && eval "$(dircolors -b ~/.dircolors)" || eval "$(dircolors -b)"
     alias ls='ls --color=auto'
     #alias dir='dir --color=auto'
@@ -97,12 +99,14 @@ alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo
 # sources /etc/bash.bashrc).
 if ! shopt -oq posix; then
   if [ -f /usr/share/bash-completion/bash_completion ]; then
+    # shellcheck disable=SC1091
     . /usr/share/bash-completion/bash_completion
   elif [ -f /etc/bash_completion ]; then
+    # shellcheck disable=SC1091
     . /etc/bash_completion
   fi
 fi
 
-export ASDF_CONFIG_FILE="$HOME/.config/asdfrc"
-export ASDF_DATA_DIR="$HOME/.local/share/asdf"
-export PATH="$ASDF_DATA_DIR/shims:$PATH"
+if [ -x ~/.local/bin/mise ]; then
+  eval "$(~/.local/bin/mise activate bash)"
+fi

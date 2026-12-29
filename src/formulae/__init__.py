@@ -1,0 +1,50 @@
+"""Everything that can be installed. Most packages are in the lists in config/.
+
+The dependencies of these formulae are part of the catalog without being listed.
+"""
+
+from pathlib import Path
+
+from .catalog import Catalog
+from .dnf.config import DnfConfig
+from .dnf.package import DnfPackage
+from .dnf.unwanted_packages import UnwantedPackages
+from .flatpak.app import FlatpakApp
+from .flatpak.flathub import Flathub
+from .system.trackpad_pirata import TrackpadPirata
+from .tools.mise_tool import MiseTool
+from .tools.pnpm import Pnpm
+from .user.dotfiles import Dotfiles
+from .user.github_login import GithubLogin
+from .user.login_shell import LoginShell
+
+CONFIG = Path(__file__).resolve().parents[2] / "config"
+
+
+def read_list(name):
+    return (CONFIG / name).read_text().split()
+
+
+def package_lists():
+    """Returns the names of the formulae that come from each list."""
+    return {name: read_list(name) for name in ("fedora-install.txt", "flatpak-install.txt")}
+
+
+def make_catalog():
+    lists = package_lists()
+    return Catalog(
+        [
+            DnfConfig(),
+            GithubLogin(),  # early, because it needs you at the keyboard
+            *[DnfPackage(name) for name in lists["fedora-install.txt"]],
+            MiseTool("node"),
+            MiseTool("witr"),
+            Pnpm(),
+            Dotfiles(),
+            LoginShell(),
+            TrackpadPirata(),
+            Flathub(),
+            *[FlatpakApp(name) for name in lists["flatpak-install.txt"]],
+            UnwantedPackages(read_list("fedora-remove.txt")),
+        ]
+    )

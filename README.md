@@ -4,15 +4,23 @@ Fish, distrobox, starship and more — managed with [chezmoi](https://www.chezmo
 
 ## Setup
 
-On a new Fedora or Ubuntu (26.10 or later) machine:
+On a new Fedora machine:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/leogurja/dotfiles/master/setup/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/leogurja/dotfiles/master/install.sh | bash
 ```
 
-Ubuntu Desktop comes without curl: run `sudo apt install curl` first.
+It installs the packages, Node.js (with [mise](https://mise.jdx.dev)), pnpm, these dotfiles, the agent skills and the Flatpaks, logs in to GitHub and makes fish the login shell. It is safe to run again.
 
-It installs the packages, Homebrew, Node.js, these dotfiles, the agent skills and the Flatpaks, logs in to GitHub and makes fish the login shell. It is safe to run again, and each script in `setup/` also runs on its own.
+It is made of formulae, in `src/formulae/`. Each one installs, uninstalls and checks for one thing, and names the formulae it needs to be installed and to run. In fish, `dots` manages them (elsewhere, `./src/cli.py`):
+
+```bash
+dots list                 # what is installed, with each package list in one line
+dots list all             # with the dependencies too
+dots install fd-find gh   # with their dependencies; without names, everything
+dots remove fd-find       # refused while another formula needs it
+dots help
+```
 
 For the dotfiles only, install chezmoi and run `chezmoi init leogurja --apply`. `.chezmoiroot` points to `home`, so only `home/` is the chezmoi source.
 
@@ -27,9 +35,9 @@ chezmoi diff
 
 ## Packages
 
-The lists are in `setup/config/`. Save the Flatpaks and fish config of this machine with `./setup/dump.sh`; the other lists are edited by hand. To add a package, prefer Flatpak for desktop apps, then dnf/apt, then Homebrew.
+The lists are in `config/`. To add a package, prefer Flatpak for desktop apps and dnf for the rest. A package that needs an extra repository gets it in `src/formulae/dnf/package.py`.
 
-Test the setup scripts with `./setup/test/unit.sh` (seconds, everything faked) and `./setup/test/container.sh fedora|ubuntu` (minutes, from scratch in podman).
+Test the setup with `python3 -m unittest discover src/test` (seconds, everything faked) and `./src/test/container.py` (minutes, from scratch in podman).
 
 ## Agent skills
 

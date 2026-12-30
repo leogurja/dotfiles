@@ -21,7 +21,69 @@
     "zencoder",
     "claude-code"
   ],
+  "lastSelectedScope": "global",
   "skills": {
+    "animate-expo": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "eba47b961c4209b1931ae71fd0f3736ffb8047d9",
+      "skillPath": "skills/animate-expo/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
+    "animation-vocabulary": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "1b823c74ed5948137caa1c0677be40788fbb3de8",
+      "skillPath": "skills/animation-vocabulary/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
+    "apple-design": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "1827ebcbc388c42c40c532af39907bf4cfa70b34",
+      "skillPath": "skills/apple-design/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
+    "ask-emil": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "1603733c55d403fd22e7a4b59100da6ed85ce182",
+      "skillPath": "skills/ask-emil/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
+    "ask-matt": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "5335e4c6f4d929dbc85083247dab246859da1f8b",
+      "skillPath": "skills/engineering/ask-matt/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "ask-sonner": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "5a235a043b374bb454584ad1f54847158cd1259d",
+      "skillPath": "skills/ask-sonner/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
     "babysit-pr": {
       "commit": "b4260d887cf22bd26617cdf86847138577d46414",
       "installedAt": "2026-12-21T12:29:34.525Z",
@@ -51,6 +113,16 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "updatedAt": "2026-12-22T17:38:08.000Z"
+    },
+    "break-ui": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "cffe8c4e08e602c2dc428b681c2c132db8972a8d",
+      "skillPath": "skills/break-ui/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
     },
     "catch-up": {
       "commit": "b4260d887cf22bd26617cdf86847138577d46414",
@@ -195,6 +267,38 @@
       "sourceUrl": "https://github.com/juliusbrussee/caveman.git",
       "updatedAt": "2026-12-22T17:38:13.081Z"
     },
+    "choreograph": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "dcc35873eb678b22acd6406ee64f7571683ffd9f",
+      "skillPath": "skills/choreograph/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
+    "code-review": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "a9a6c457e738cf5761263878fb5a85c80b464b62",
+      "skillPath": "skills/engineering/code-review/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "codebase-design": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "4cbe1c131e1ea54109cb1e4e5f3c505810db6606",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
     "council": {
       "commit": "b4260d887cf22bd26617cdf86847138577d46414",
       "installedAt": "2026-12-21T12:29:34.525Z",
@@ -205,6 +309,17 @@
       "sourceUrl": "https://github.com/t3dotgg/tstack.git",
       "updatedAt": "2026-12-21T12:29:34.525Z"
     },
+    "diagnosing-bugs": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "5fdd6cc53385395441910b026c72d71768e993d4",
+      "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
     "dispatching-parallel-agents": {
       "installedAt": "2026-09-09T13:35:51.384Z",
       "skillFolderHash": "15697cb0726c26a66bff737494e8b5266667ba0c",
@@ -213,6 +328,27 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "updatedAt": "2026-09-09T13:35:51.384Z"
+    },
+    "domain-modeling": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "90d03a77a5adb39531a69455cbf1f9bf7ef4fcd1",
+      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "emil-design-eng": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "47682fd05b9e27c56b19a6093bb25cefcb01b4b6",
+      "skillPath": "skills/emil-design-eng/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
     },
     "executing-plans": {
       "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
@@ -235,14 +371,14 @@
       "updatedAt": "2026-12-21T12:29:34.525Z"
     },
     "find-skills": {
-      "commit": "248fea646fa7fdc2ebee05b7c083550047bc884b",
+      "commit": "d39719a60cc463f507bec94c362b15b2bdd08a4e",
       "installedAt": "2026-09-08T12:41:26.908Z",
-      "skillFolderHash": "6cb366873ddff7901347c9518a34e9c0a828eaa0",
+      "skillFolderHash": "63e2824d113ce6d6a6a0786200260a30d23aada8",
       "skillPath": "skills/find-skills/SKILL.md",
       "source": "vercel-labs/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/vercel-labs/skills.git",
-      "updatedAt": "2026-12-22T17:38:16.143Z"
+      "updatedAt": "2026-12-29T19:03:09.564Z"
     },
     "finishing-a-development-branch": {
       "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
@@ -253,6 +389,16 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "updatedAt": "2026-12-22T17:38:08.006Z"
+    },
+    "fix-layout-shift": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "3f8f0b360a4050f52d6c51c079eb919ded95552c",
+      "skillPath": "skills/fix-layout-shift/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
     },
     "full-send": {
       "commit": "b4260d887cf22bd26617cdf86847138577d46414",
@@ -274,6 +420,103 @@
       "sourceUrl": "https://github.com/t3dotgg/tstack.git",
       "updatedAt": "2026-12-21T12:29:34.525Z"
     },
+    "gestures": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "e50d119fd38fa36c3e403450fc2b5a21046da97d",
+      "skillPath": "skills/gestures/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
+    "grill-me": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "3df14e2d3a89459bf300614be9247e3ce74798f8",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "grill-with-docs": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "eedaf2562c83155115e9c649fa3ecaac2e10e81d",
+      "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "grilling": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "0c1baffd5df8c711b6cb2c68948d671fbfa745fb",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "handoff": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "44fecd2acde867438e5373f50921487af6313a83",
+      "skillPath": "skills/productivity/handoff/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "implement": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "7e91e521b65ef16ac637c5010151da9bf1f3ff72",
+      "skillPath": "skills/engineering/implement/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "implement-spec": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "6f66ee87766755135eb224aa763bfdd1ab8d6474",
+      "skillPath": "skills/engineering/implement-spec/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "improve-animations": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "7194fb9f4b180ea4231a28cceb0c3fc1cad0c786",
+      "skillPath": "skills/improve-animations/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
+    "improve-codebase-architecture": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "6fd33fb3ca9ce1aaad77dcd78dad6de1dd22a92c",
+      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
     "investigate-first": {
       "installedAt": "2026-09-10T17:19:07.497Z",
       "skillFolderHash": "c20174862b4748fc26ce55192a8431e9ef662947",
@@ -291,6 +534,16 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/juliusbrussee/caveman.git",
       "updatedAt": "2026-09-10T17:19:07.498Z"
+    },
+    "learn-taste": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "d8a3daaad3f0b2db4bf42efb56c193875acb37aa",
+      "skillPath": "skills/learn-taste/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
     },
     "leaving-pr-comments": {
       "commit": "b4260d887cf22bd26617cdf86847138577d46414",
@@ -310,6 +563,16 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/juliusbrussee/caveman.git",
       "updatedAt": "2026-09-10T17:19:07.498Z"
+    },
+    "mobile-native": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "33c100044f1d8e06012516af3261117cbe87d9d4",
+      "skillPath": "skills/mobile-native/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
     },
     "modernize": {
       "commit": "b4260d887cf22bd26617cdf86847138577d46414",
@@ -341,6 +604,38 @@
       "sourceUrl": "https://github.com/stablyai/orca.git",
       "updatedAt": "2026-10-21T13:43:06.001Z"
     },
+    "pick-ui-library": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "0d16f63c415b2be420a2b28816be99e7ed2ec04a",
+      "skillPath": "skills/pick-ui-library/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
+    "pr": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "00b896d811adffad747c7ca30078d909d60c7f93",
+      "skillPath": "skills/engineering/pr/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "prototype": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "8772a89f74943327faafd692747b6cd778af7cca",
+      "skillPath": "skills/engineering/prototype/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
     "receiving-code-review": {
       "installedAt": "2026-09-09T13:35:51.385Z",
       "skillFolderHash": "b5e154fc3ec7a6a0b1e710eebacc2168620cc428",
@@ -360,6 +655,28 @@
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "updatedAt": "2026-12-22T17:38:08.810Z"
     },
+    "research": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "2f8f36af48796faed5c687c75bb650071631a984",
+      "skillPath": "skills/engineering/research/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "retro": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "b7bdff12ff1cf78179978ea0d316cff643b0cbc7",
+      "skillPath": "skills/engineering/retro/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
     "safe-refactor": {
       "installedAt": "2026-09-10T17:19:07.498Z",
       "skillFolderHash": "49fd11fcfa4fd63ab175380ed8f80b992090e5e4",
@@ -368,6 +685,17 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/juliusbrussee/caveman.git",
       "updatedAt": "2026-09-10T17:19:07.498Z"
+    },
+    "setup-matt-pocock-skills": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "6127a96e3b4cb8bdb3a5f088d3a549c20863c3e0",
+      "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
     },
     "sol-loop": {
       "commit": "b4260d887cf22bd26617cdf86847138577d46414",
@@ -418,6 +746,28 @@
       "sourceUrl": "https://github.com/t3dotgg/tstack.git",
       "updatedAt": "2026-12-21T12:29:34.525Z"
     },
+    "tdd": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "c1721392e602fd19c205036c1e79a375ffca7690",
+      "skillPath": "skills/engineering/tdd/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "teach": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "7ae07617979cbb2ad1a90bc4668c2f4f60538e30",
+      "skillPath": "skills/productivity/teach/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
     "test-driven-development": {
       "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
       "installedAt": "2026-09-09T13:35:51.387Z",
@@ -427,6 +777,60 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "updatedAt": "2026-12-22T17:38:09.421Z"
+    },
+    "to-questionnaire": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "46dfbeeba12a9e52eef446676f42e7551023d9a9",
+      "skillPath": "skills/productivity/to-questionnaire/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "to-spec": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "136b9651747cfccbfbb7c50a6b0dfb757e7547d2",
+      "skillPath": "skills/engineering/to-spec/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "to-tickets": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "bf9012dd0781987ec693a52e3820f0dffc954824",
+      "skillPath": "skills/engineering/to-tickets/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "triage": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "4cb951d62ecccaed601cdc5f9a1b7b3d8a799635",
+      "skillPath": "skills/engineering/triage/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "ui-research": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "5075f4e42a3326773d7c147ac0fb5092351c7f80",
+      "skillPath": "skills/ui-research/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
     },
     "using-git-worktrees": {
       "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
@@ -465,6 +869,60 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/juliusbrussee/caveman.git",
       "updatedAt": "2026-09-10T17:19:07.499Z"
+    },
+    "wait-what": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "c8b050e6b8c711be1a9008ceacb2126914f0763e",
+      "skillPath": "skills/productivity/wait-what/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "wayfinder": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "d1a09107256c675ba10ad0947ca14f348e68accd",
+      "skillPath": "skills/engineering/wayfinder/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "wizard": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "911dd23e736b0e9446790281d29c69e4413c7113",
+      "skillPath": "skills/engineering/wizard/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
+    },
+    "write-swift": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "installedAt": "2026-12-29T15:06:24.913Z",
+      "skillFolderHash": "b982960b85a97e324ad4ed905c687f4d21a933a8",
+      "skillPath": "skills/write-swift/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-12-29T15:06:24.913Z"
+    },
+    "writing-for-agents": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "installedAt": "2026-12-30T17:00:20.023Z",
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "ad2925850efb8973a72d2e666f7a975f9a2d4a9b",
+      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-12-30T17:00:20.023Z"
     },
     "writing-plans": {
       "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",

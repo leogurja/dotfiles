@@ -15,10 +15,11 @@ It installs the packages, Node.js (with [mise](https://mise.jdx.dev)), pnpm, Cla
 It is made of formulae, in `src/formulae/`. Each one installs, uninstalls and checks for one thing, and names the formulae it needs to be installed and to run. In fish, `dots` manages them (elsewhere, `./src/cli.py`):
 
 ```bash
-dots list                 # what is installed, with each package list in one line
+dots list                 # what is installed, with each package list in one line; or: dots status
 dots list all             # with the dependencies too
 dots install fd-find gh   # with their dependencies; without names, everything
 dots remove fd-find       # refused while another formula needs it
+dots sync-flatpaks        # ask what to do with each difference between the list and this machine
 dots help
 ```
 
@@ -37,8 +38,10 @@ chezmoi diff
 
 The lists are in `config/`. To add a package, prefer Flatpak for desktop apps and dnf for the rest. A package that needs an extra repository gets it in `src/formulae/dnf/package.py`.
 
+One command installs all the dnf packages that are missing, and another all the Flatpaks. If a single one cannot be installed, none of its kind are.
+
 Test the setup with `python3 -m unittest discover src/test` (seconds, everything faked) and `./src/test/container.py` (minutes, from scratch in podman).
 
 ## Agent skills
 
-`chezmoi apply` installs any skill listed in `~/.agents/.skill-lock.json` that is missing from `~/.agents/skills` (needs `npx`). `topgrade` updates them with `npx skills update -g`. After adding or updating skills, save the lock with `chezmoi re-add ~/.agents/.skill-lock.json`.
+`dots install agent-skills` installs any skill listed in `home/dot_agents/dot_skill-lock.json` that is missing from `~/.agents/skills`; `chezmoi apply` alone does not. `topgrade` updates them with `npx skills update -g`. After adding or updating skills, save the lock with `chezmoi re-add ~/.agents/.skill-lock.json`.

@@ -15,6 +15,7 @@ from .system.trackpad_pirata import TrackpadPirata
 from .tools.claude_code import ClaudeCode
 from .tools.mise_tool import MiseTool
 from .tools.pnpm import Pnpm
+from .user.agent_skills import AgentSkills
 from .user.dotfiles import Dotfiles
 from .user.github_login import GithubLogin
 from .user.login_shell import LoginShell
@@ -43,6 +44,7 @@ def make_catalog():
             Pnpm(),
             ClaudeCode(),
             Dotfiles(),
+            AgentSkills(),
             LoginShell(),
             TrackpadPirata(),
             Flathub(),

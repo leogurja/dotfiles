@@ -5,7 +5,6 @@ from utils import sh
 from ..dnf.package import DnfPackage
 from ..failed import Failed
 from ..formula import Formula
-from ..tools.mise_tool import MiseTool
 
 REPO = os.environ.get("DOTFILES_REPO", "leogurja")
 
@@ -15,11 +14,10 @@ def git(*arguments):
 
 
 class Dotfiles(Formula):
-    """The files in home/, and the agent skills, which chezmoi installs with npx."""
+    """The files in home/."""
 
     name = "dotfiles"
     runtime_dependencies = (DnfPackage("git"), DnfPackage("chezmoi"))
-    install_dependencies = (MiseTool("node"),)  # for npx, which installs the agent skills
 
     def cloned(self):
         return sh.output(*git("rev-parse", "--show-toplevel")) != ""

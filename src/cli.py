@@ -12,6 +12,7 @@ import threading
 import time
 from pathlib import Path
 
+import sync_flatpaks
 from formulae import make_catalog, package_lists
 from formulae.tools import mise, pnpm
 from utils import sh
@@ -39,12 +40,15 @@ def ask_for_sudo():
 def make_parser():
     parser = argparse.ArgumentParser(prog="dots", description="Sets up a Fedora machine.")
     commands = parser.add_subparsers(dest="command", metavar="command")
-    show = commands.add_parser("list", help="show what is installed, without the dependencies of other formulae")
+    show = commands.add_parser(
+        "list", aliases=["status"], help="show what is installed, without the dependencies of other formulae"
+    )
     show.add_argument("what", nargs="?", choices=["all"], help="show the dependencies too")
     install = commands.add_parser("install", help="install formulae and what they depend on (default: everything)")
     install.add_argument("names", nargs="*", metavar="formula")
     remove = commands.add_parser("remove", help="remove formulae that nothing else needs")
     remove.add_argument("names", nargs="+", metavar="formula")
+    commands.add_parser("sync-flatpaks", help="ask what to do with each difference between the list and this machine")
     commands.add_parser("help", help="show this message")
     return parser
 
@@ -76,6 +80,17 @@ def show_list(formulae, shown):
         print(f"\033[{COLORS[status]}m{word}\033[0m {line}{details}" if colored else f"{word} {line}{details}")
 
 
+def report(problems, success):
+    """Shows how it ended and returns the exit code."""
+    if problems:
+        print("\nFinished, but with problems:")
+        for name, reason in problems.items():
+            print(f"  - {name}: {reason}")
+        return 1
+    print(f"\n{success}")
+    return 0
+
+
 def main(arguments):
     parser = make_parser()
     options = parser.parse_args(arguments)
@@ -95,9 +110,12 @@ def main(arguments):
     os.environ["PATH"] = ":".join([*map(str, path), os.environ["PATH"]])
 
     try:
-        if options.command == "list":
+        if options.command in ("list", "status"):
             show_list(formulae.formulae, formulae.names() if options.what == "all" else formulae.leaves())
             return 0
+        if options.command == "sync-flatpaks":
+            problems = sync_flatpaks.sync(ask_for_sudo)
+            return 0 if problems is None else report(problems, "All done.")
         unknown = set(options.names) - set(formulae.names())
         if unknown:
             sys.exit(f"error: unknown formula {', '.join(sorted(unknown))}, see: {parser.prog} list")
@@ -109,13 +127,7 @@ def main(arguments):
     except KeyboardInterrupt:
         return 130
 
-    if problems:
-        print("\nFinished, but with problems:")
-        for name, reason in problems.items():
-            print(f"  - {name}: {reason}")
-        return 1
-    print("\nAll done. Log out and back in if the login shell changed.")
-    return 0
+    return report(problems, "All done. Log out and back in if the login shell changed.")
 
 
 if __name__ == "__main__":

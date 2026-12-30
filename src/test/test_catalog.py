@@ -34,6 +34,16 @@ class Fake(Formula):
         self.present = self.broken
 
 
+class Package(Fake):
+    batch = "packages"
+
+    @classmethod
+    def install_batch(cls, formulae):
+        log.append("+" + "+".join(formula.name for formula in formulae))
+        for formula in formulae:  # together, or not at all
+            formula.present = not any(other.broken for other in formulae)
+
+
 class CatalogTest(unittest.TestCase):
     def setUp(self):
         global log
@@ -94,6 +104,50 @@ class CatalogTest(unittest.TestCase):
         login = Fake("login")
         login.install = mock.Mock(side_effect=Failed("no terminal"))
         self.assertEqual(Catalog([login]).install(["login"]), {"login": "no terminal"})
+
+    def test_a_batch_is_installed_at_once_where_its_first_formula_would_be(self):
+        login = Fake("login", Package("gh"))
+        catalog = Catalog([Fake("config"), login, Package("fd"), Fake("node"), Package("fish")])
+        self.assertEqual(catalog.install(catalog.names()), {})
+        self.assertEqual(log, ["+config", "+gh+fd+fish", "+login", "+node"])
+
+    def test_what_a_batch_depends_on_comes_first(self):
+        catalog = Catalog([Package("fd"), Fake("node"), Package("steam", Fake("rpm-fusion"))])
+        catalog.install(catalog.names())
+        self.assertEqual(log, ["+rpm-fusion", "+fd+steam", "+node"])
+
+    def test_a_batch_has_only_what_is_needed_and_missing(self):
+        mise = Fake("mise", install=[Package("curl")])
+        catalog = Catalog([Package("fd"), Package("make", installed=True), Package("gh"), mise])
+        catalog.install(["fd", "make", "mise"])
+        self.assertEqual(log, ["+fd+curl", "+mise"])
+
+    def test_a_batch_that_fails_stops_only_what_depends_on_it(self):
+        mise = Fake("mise", install=[Package("curl")])
+        catalog = Catalog([Package("nope", broken=True), Package("fd"), mise, Fake("trackpad")])
+        problems = catalog.install(catalog.names())
+        self.assertEqual(log, ["+nope+fd+curl", "+trackpad"])
+        self.assertEqual(list(problems), ["packages", "mise"])  # one line for the batch
+        for name in ("nope", "fd", "curl"):
+            self.assertIn(name, problems["packages"])
+        self.assertEqual(problems["mise"], "needs curl")
+
+    def test_a_batch_leaves_out_what_misses_a_dependency(self):
+        starship = Package("starship", Fake("copr", broken=True))
+        catalog = Catalog([starship, Package("fd"), Package("fish")])
+        problems = catalog.install(catalog.names())
+        self.assertEqual(log, ["+copr", "+fd+fish"])
+        self.assertEqual(problems, {"copr": mock.ANY, "starship": "needs copr"})
+
+    def test_a_formula_does_not_share_a_batch_with_what_it_depends_on(self):
+        catalog = Catalog([Package("plugin", Fake("repository", Package("tool"))), Package("fd")])
+        self.assertEqual(catalog.install(catalog.names()), {})
+        self.assertEqual(log, ["+tool+fd", "+repository", "+plugin"])
+
+    def test_uninstall_does_not_use_batches(self):
+        catalog = Catalog([Package("fd", installed=True), Package("gh", installed=True)])
+        self.assertEqual(catalog.uninstall(["fd", "gh"]), {})
+        self.assertEqual(log, ["-gh", "-fd"])
 
     def test_uninstall(self):
         catalog = Catalog([Fake("node", Fake("mise", installed=True), installed=True)])

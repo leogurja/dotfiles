@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HEAVY = {"distrobox", "gamescope", "podman-compose", "python3-devel", "steam", "steam-devices"}
 IMAGE = "registry.fedoraproject.org/fedora:44"
 TOOLS = "node npx pnpm claude fish cloc fd gh mise rg starship topgrade chezmoi witr".split()
-THEME = "org.gtk.Gtk3theme.Breeze"  # a tiny flatpak that needs no runtime
+THEMES = {"org.gtk.Gtk3theme.Breeze", "org.gtk.Gtk3theme.Adwaita-dark"}  # tiny flatpaks that need no runtime
 EXPECTED = {"github-login"}  # it cannot work in a container
 
 name = f"dotfiles-test-{os.getpid()}"
@@ -76,7 +76,7 @@ def copy_repo(target):
             shutil.copy2(ROOT / file, target / file, follow_symlinks=False)
     packages = target / "config/fedora-install.txt"
     packages.write_text("\n".join(name for name in packages.read_text().split() if name not in HEAVY))
-    (target / "config/flatpak-install.txt").write_text(f"{THEME}\n")
+    (target / "config/flatpak-install.txt").write_text("".join(f"{theme}\n" for theme in sorted(THEMES)))
     git = ["git", "-C", target, "-c", "user.name=test", "-c", "user.email=test@localhost"]
     subprocess.run([*git, "init", "-q", "-b", "master"], check=True)
     subprocess.run([*git, "add", "-A"], check=True)
@@ -104,7 +104,11 @@ def test():
     user = as_user("getent", "passwd", "tester").stdout
     check("fish is the login shell", user.strip().endswith("/fish"), user)
     check_command("fish is a valid login shell", "grep", "-qx", "/usr/bin/fish", "/etc/shells")
-    check_command("installs the flatpak", "flatpak", "info", THEME)
+    for theme in THEMES:
+        check_command(f"installs {theme}", "flatpak", "info", theme)
+    installs = [set(line.split(", ")) for line in re.findall(r"^==> Installing (.+)$", text, re.M)]
+    check("installs the packages at once", any({"gh", "fd-find", "starship", "flatpak"} <= i for i in installs), text)
+    check("installs the flatpaks at once", THEMES in installs, str(installs))
 
     as_user("bash", "-c", "echo '# local edit' >>.bashrc")
     as_user("bash", "-c", "echo '# new version' >>.local/share/chezmoi/home/dot_config/topgrade.toml")
@@ -112,7 +116,7 @@ def test():
     check("only reports the local edit", problems == {"dotfiles"}, str(problems))
     check_command("keeps it", "grep", "-qx", "# local edit", ".bashrc")
     check_command("still applies the other dotfiles", "grep", "-qx", "# new version", ".config/topgrade.toml")
-    installs = re.findall(r"^==> Installing (\S+)$", text, re.M)
+    installs = re.findall(r"^==> Installing (.+)$", text, re.M)
     check("installs nothing again", {"dotfiles"} <= set(installs) <= {"dotfiles", *EXPECTED}, str(installs))
 
     test_remove()
@@ -134,16 +138,16 @@ def test_remove():
     check("keeps dotfiles that were not pushed", "- dotfiles: the clone may have work" in text, text)
 
     as_user("git", "-C", ".local/share/chezmoi", "checkout", "-q", ".")
-    names = "login-shell trackpad-pirata fish dotfiles node witr mise pnpm gh chezmoi cloc fd-find ripgrep".split()
-    names += ["starship", "topgrade", "claude-code", "atim/starship", "lilay/topgrade"]
-    names += [THEME, "flathub", "dnf-config"]
+    names = "login-shell trackpad-pirata fish agent-skills dotfiles node witr mise pnpm gh chezmoi cloc fd-find".split()
+    names += ["ripgrep", "starship", "topgrade", "claude-code", "atim/starship", "lilay/topgrade"]
+    names += [*THEMES, "flathub", "dnf-config"]
     text = setup("remove", *names)
     check("removes everything else", "All done" in text, text)
     text = setup("list", "all")
     missing = set(re.findall(r"^missing +(\S+)$", text, re.M))
     for some in re.findall(r"^partially .*\(missing: (.*)\)$", text, re.M):
         missing.update(some.split(", "))
-    expected = {"flatpak-install.txt", *names} - {THEME}  # the only one in that list
+    expected = {"flatpak-install.txt", *names} - THEMES  # the only ones in that list
     check("nothing is left", expected <= missing, str(expected - missing))
     check_command("leaves the files the dotfiles wrote", "test", "-f", ".config/topgrade.toml")
 

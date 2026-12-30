@@ -22,6 +22,8 @@ def brought_as_dependencies():
 
 
 class DnfPackage(Formula):
+    batch = "dnf packages"
+
     def __init__(self, name):
         self.name = name
         self.runtime_dependencies = REPOSITORIES.get(name, ())
@@ -33,10 +35,16 @@ class DnfPackage(Formula):
         return sh.ok("rpm", "-q", self.name)
 
     def install(self):
-        if self.removable():
-            sh.run("sudo", "dnf", "mark", "user", "-y", self.name)
-        else:
-            sh.run("sudo", "dnf", "install", "-y", self.name)
+        self.install_batch([self])
+
+    @classmethod
+    def install_batch(cls, packages):
+        present = [package.name for package in packages if package.removable()]
+        missing = [package.name for package in packages if package.name not in present]
+        if missing:
+            sh.run("sudo", "dnf", "install", "-y", *missing)
+        if present:
+            sh.run("sudo", "dnf", "mark", "user", "-y", *present)
         brought_as_dependencies.cache_clear()
 
     def uninstall(self):

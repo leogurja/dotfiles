@@ -10,7 +10,7 @@ On a new Fedora machine:
 curl -fsSL https://raw.githubusercontent.com/leogurja/dotfiles/master/install.sh | bash
 ```
 
-It installs the packages, Node.js (with [mise](https://mise.jdx.dev)), pnpm, these dotfiles, the agent skills and the Flatpaks, logs in to GitHub and makes fish the login shell. It is safe to run again.
+It installs the packages, Node.js (with [mise](https://mise.jdx.dev)), pnpm, Claude Code, these dotfiles, the agent skills and the Flatpaks, logs in to GitHub and makes fish the login shell. It is safe to run again.
 
 It is made of formulae, in `src/formulae/`. Each one installs, uninstalls and checks for one thing, and names the formulae it needs to be installed and to run. In fish, `dots` manages them (elsewhere, `./src/cli.py`):
 

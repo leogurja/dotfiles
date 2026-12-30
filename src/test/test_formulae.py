@@ -18,10 +18,10 @@ import formulae  # noqa: E402
 from utils import sh  # noqa: E402
 from formulae.failed import Failed  # noqa: E402
 from formulae.system import trackpad_pirata  # noqa: E402
-from formulae.tools import mise, pnpm  # noqa: E402
+from formulae.tools import claude_code, mise, pnpm  # noqa: E402
 from formulae.tools.mise_tool import MiseTool  # noqa: E402
 from formulae.user import github_login, login_shell  # noqa: E402
-from formulae.dnf import claude_code_repo, copr, package, rpm_fusion  # noqa: E402
+from formulae.dnf import copr, package, rpm_fusion  # noqa: E402
 from formulae.dnf.package import DnfPackage  # noqa: E402
 from formulae.user.dotfiles import Dotfiles  # noqa: E402
 from formulae.flatpak.flathub import Flathub  # noqa: E402
@@ -64,11 +64,6 @@ class Formulae(FakeCommands):
                 MiseTool("node"),
                 [f"mise --cd {Path.home()} install node@latest"],
                 [f"mise --cd {Path.home()} uninstall --all node"],
-            ),
-            (
-                claude_code_repo.ClaudeCodeRepo(),
-                ["sudo tee /etc/yum.repos.d/claude-code.repo"],
-                ["sudo rm /etc/yum.repos.d/claude-code.repo"],
             ),
             (
                 FlatpakApp("a.b"),
@@ -203,6 +198,23 @@ class Formulae(FakeCommands):
                         formula.uninstall()
                         self.assertFalse(formula.installed())
 
+    def test_claude_code(self):
+        self.outputs = {"https://claude.ai/install.sh$": "CLAUDE_SCRIPT"}
+        formula = claude_code.ClaudeCode()
+        with tempfile.TemporaryDirectory() as home:
+            claude, versions = Path(home) / "claude", Path(home) / "versions"
+            with mock.patch.object(claude_code, "CLAUDE", claude), mock.patch.object(claude_code, "VERSIONS", versions):
+                self.assertFalse(formula.installed())
+                formula.install()
+                self.assertTrue(self.ran("sh -c CLAUDE_SCRIPT$"), self.calls)
+                versions.mkdir()
+                (versions / "1.2.3").touch()
+                claude.symlink_to(versions / "1.2.3")
+                self.assertTrue(formula.installed())
+                formula.uninstall()
+                self.assertFalse(formula.installed())
+                self.assertEqual(list(Path(home).iterdir()), [])
+
     def test_github_login(self):
         with mock.patch.object(github_login, "open", mock.mock_open(), create=True) as terminal:
             github_login.GithubLogin().install()
@@ -281,11 +293,11 @@ class RealCatalog(unittest.TestCase):
         for formula, kind, then in (
             (DnfPackage("starship"), "runtime", "atim/starship"),
             (DnfPackage("topgrade"), "runtime", "lilay/topgrade"),
-            (DnfPackage("claude-code"), "runtime", "claude-code-repo"),
             (DnfPackage("steam"), "runtime", "rpm-fusion"),
             (MiseTool("node"), "runtime", "mise"),
             (mise.Mise(), "install", "curl"),
             (pnpm.Pnpm(), "install", "curl"),
+            (claude_code.ClaudeCode(), "install", "curl"),
             (Dotfiles(), "install", "node"),
             (Dotfiles(), "runtime", "chezmoi"),
             (Dotfiles(), "runtime", "git"),

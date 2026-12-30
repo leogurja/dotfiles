@@ -12,6 +12,7 @@ from .dnf.unwanted_packages import UnwantedPackages
 from .flatpak.app import FlatpakApp
 from .flatpak.flathub import Flathub
 from .system.trackpad_pirata import TrackpadPirata
+from .tools.claude_code import ClaudeCode
 from .tools.mise_tool import MiseTool
 from .tools.pnpm import Pnpm
 from .user.dotfiles import Dotfiles
@@ -40,6 +41,7 @@ def make_catalog():
             MiseTool("node"),
             MiseTool("witr"),
             Pnpm(),
+            ClaudeCode(),
             Dotfiles(),
             LoginShell(),
             TrackpadPirata(),

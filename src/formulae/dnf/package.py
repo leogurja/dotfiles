@@ -3,13 +3,11 @@ import functools
 from utils import sh
 
 from ..formula import Formula
-from .claude_code_repo import ClaudeCodeRepo
 from .copr import Copr
 from .rpm_fusion import RpmFusion
 
 # Where the packages that are not in Fedora come from, and get their updates.
 REPOSITORIES = {
-    "claude-code": (ClaudeCodeRepo(),),
     "starship": (Copr("atim/starship"),),
     "steam": (RpmFusion(),),
     "topgrade": (Copr("lilay/topgrade"),),

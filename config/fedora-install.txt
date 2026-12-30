@@ -1,5 +1,4 @@
 chezmoi
-claude-code
 cloc
 curl
 distrobox

@@ -135,7 +135,7 @@ def test_remove():
 
     as_user("git", "-C", ".local/share/chezmoi", "checkout", "-q", ".")
     names = "login-shell trackpad-pirata fish dotfiles node witr mise pnpm gh chezmoi cloc fd-find ripgrep".split()
-    names += ["starship", "topgrade", "claude-code", "claude-code-repo", "atim/starship", "lilay/topgrade"]
+    names += ["starship", "topgrade", "claude-code", "atim/starship", "lilay/topgrade"]
     names += [THEME, "flathub", "dnf-config"]
     text = setup("remove", *names)
     check("removes everything else", "All done" in text, text)

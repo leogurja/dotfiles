@@ -706,6 +706,12 @@ class SyncFlatpaks(FakeMain):
         self.assertEqual(self.changed(), [])
         self.assertEqual(self.list.read_text(), "app.zen\norg.papers\n")
 
+    def test_the_reminder_to_commit_survives_ctrl_c(self):
+        with mock.patch.object(FlatpakApp, "install_batch", mock.Mock(side_effect=KeyboardInterrupt)):
+            self.assertEqual(self.sync("a", "i", "y"), 130)
+        self.assertIn("com.frog", self.list.read_text())
+        self.assertRegex(self.printed, f"commit .*{self.list}")
+
     def test_needs_a_terminal(self):
         self.terminal = False
         self.assertIn("terminal", self.sync())

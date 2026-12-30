@@ -19,7 +19,7 @@ dots list                 # what is installed, with each package list in one lin
 dots list all             # with the dependencies too
 dots install fd-find gh   # with their dependencies; without names, everything
 dots remove fd-find       # refused while another formula needs it
-dots sync-flatpaks        # ask what to do with each difference between the list and this machine
+dots sync-flatpaks        # ask what to do with the apps that are only in the package list or only here
 dots help
 ```
 
@@ -38,7 +38,7 @@ chezmoi diff
 
 The lists are in `config/`. To add a package, prefer Flatpak for desktop apps and dnf for the rest. A package that needs an extra repository gets it in `src/formulae/dnf/package.py`.
 
-One command installs all the dnf packages that are missing, and another all the Flatpaks. If a single one cannot be installed, none of its kind are.
+One command installs all the dnf packages that are missing, and another all the Flatpaks. If that command fails because of one of them, none are installed.
 
 Test the setup with `python3 -m unittest discover src/test` (seconds, everything faked) and `./src/test/container.py` (minutes, from scratch in podman).
 

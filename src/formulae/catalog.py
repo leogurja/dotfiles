@@ -1,11 +1,14 @@
 from .failed import Failed
 
-FAILED = "failed, see the output above"
+SEE_OUTPUT = "failed, see the output above"
 
 
 class Catalog:
     def __init__(self, formulae):
-        """The formulae are installed in this order, except that dependencies come first."""
+        """The formulae are installed in this order, except that dependencies come first.
+
+        A batch is installed where the first of its formulae would be.
+        """
         self.formulae = {}
         for formula in formulae:
             self._add(formula)
@@ -46,16 +49,19 @@ class Catalog:
                 for dependency in member.dependencies:
                     install(self[dependency.name])
             missing = []
+            lacking = {}  # the formulae that cannot be installed, by the reason
             for member in group:
                 pending.remove(member)
                 installed = member.installed()
                 needed = member.runtime_dependencies if installed else member.dependencies
-                lacking = [dependency.name for dependency in needed if dependency in failed]
-                if lacking:
-                    failed.add(member)
-                    problems[member.name] = f"needs {', '.join(lacking)}"
+                absent = [dependency.name for dependency in needed if dependency in failed]
+                if absent:
+                    lacking.setdefault(f"needs {', '.join(absent)}", []).append(member)
                 elif not installed:
                     missing.append(member)
+            for reason, members in lacking.items():
+                failed.update(members)
+                self._report(members, reason, problems)
             if missing:
                 failed.update(self._install_group(missing, problems))
 
@@ -92,15 +98,12 @@ class Catalog:
         try:
             type(formulae[0]).install_batch(formulae)
             failed = [formula for formula in formulae if not formula.installed()]
-            reason = FAILED
+            reason = SEE_OUTPUT
         except Failed as failure:
             failed = formulae
             reason = str(failure)
-        if len(failed) == 1:
-            self._report(failed[0].name, reason, problems)
-        elif failed:
-            names = ", ".join(formula.name for formula in failed)
-            self._report(failed[0].batch, f"{reason} ({names})", problems)
+        if failed:
+            self._report(failed, reason, problems)
         return failed
 
     def uninstall(self, names):
@@ -121,11 +124,16 @@ class Catalog:
                 try:
                     formula.uninstall()
                     if formula.removable():
-                        raise Failed(FAILED)
+                        raise Failed(SEE_OUTPUT)
                 except Failed as reason:
-                    self._report(formula.name, str(reason), problems)
+                    self._report([formula], str(reason), problems)
         return problems
 
-    def _report(self, name, reason, problems):
+    def _report(self, formulae, reason, problems):
+        """Adds one problem for a single formula, or for some from the same batch."""
+        name = formulae[0].name
+        if len(formulae) > 1:
+            name = formulae[0].batch
+            reason = f"{reason} ({', '.join(formula.name for formula in formulae)})"
         print(f"warning: {name}: {reason}")
-        problems[name] = reason
+        problems[name] = f"{problems[name]}; {reason}" if name in problems else reason

@@ -48,7 +48,9 @@ def make_parser():
     install.add_argument("names", nargs="*", metavar="formula")
     remove = commands.add_parser("remove", help="remove formulae that nothing else needs")
     remove.add_argument("names", nargs="+", metavar="formula")
-    commands.add_parser("sync-flatpaks", help="ask what to do with each difference between the list and this machine")
+    commands.add_parser(
+        "sync-flatpaks", help="ask what to do with the apps that are only in the package list or only here"
+    )
     commands.add_parser("help", help="show this message")
     return parser
 

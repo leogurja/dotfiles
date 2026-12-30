@@ -37,7 +37,7 @@ def make_catalog():
     return Catalog(
         [
             DnfConfig(),
-            GithubLogin(),  # early, because it needs you at the keyboard
+            GithubLogin(),  # right after the dnf packages, because it needs you at the keyboard
             *[DnfPackage(name) for name in lists["fedora-install.txt"]],
             MiseTool("node"),
             MiseTool("witr"),

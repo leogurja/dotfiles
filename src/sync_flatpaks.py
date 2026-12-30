@@ -28,7 +28,7 @@ def sync(ask_for_sudo):
     extra = [app for app, origin in installed.items() if origin == "flathub" and app not in listed]
     missing = [app for app in listed if not FlatpakApp(app).installed()]
     if not extra and not missing:
-        print("The list and this machine agree.")
+        print("The package list and this machine agree.")
         return None
 
     # With -a, because without it the apps that are no longer maintained are left out.
@@ -47,10 +47,11 @@ def sync(ask_for_sudo):
     if list_changed:
         LIST.write_text("".join(f"{app}\n" for app in sorted({*listed, *chosen["a"]} - {*chosen["d"]})))
     catalog = Catalog(map(FlatpakApp, chosen["r"] + chosen["i"]))
-    problems = {**catalog.uninstall(chosen["r"]), **catalog.install(chosen["i"])}
-    if list_changed:
-        print(f"\nThe list changed, remember to commit {LIST}")
-    return problems
+    try:
+        return {**catalog.uninstall(chosen["r"]), **catalog.install(chosen["i"])}
+    finally:  # even after Ctrl-C
+        if list_changed:
+            print(f"\nThe package list changed, remember to commit {LIST}")
 
 
 def table(*arguments):

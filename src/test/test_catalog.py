@@ -139,6 +139,20 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(log, ["+copr", "+fd+fish"])
         self.assertEqual(problems, {"copr": mock.ANY, "starship": "needs copr"})
 
+    def test_a_batch_that_misses_the_same_dependency_is_one_problem(self):
+        flathub = Fake("flathub", broken=True)
+        catalog = Catalog([Package("frog", flathub), Package("zen", flathub), Package("fd")])
+        problems = catalog.install(catalog.names())
+        self.assertEqual(log, ["+flathub", "+fd"])
+        self.assertEqual(problems, {"flathub": mock.ANY, "packages": "needs flathub (frog, zen)"})
+
+    def test_a_batch_can_have_two_problems(self):
+        copr = Fake("copr", broken=True)
+        catalog = Catalog([Package("a", copr), Package("b", copr), Package("c", broken=True), Package("d")])
+        problems = catalog.install(catalog.names())
+        for text in ("needs copr (a, b)", "(c, d)"):
+            self.assertIn(text, problems["packages"])
+
     def test_a_formula_does_not_share_a_batch_with_what_it_depends_on(self):
         catalog = Catalog([Package("plugin", Fake("repository", Package("tool"))), Package("fd")])
         self.assertEqual(catalog.install(catalog.names()), {})

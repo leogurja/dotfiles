@@ -16,13 +16,10 @@ class TrackpadPirata(Formula):
 
     name = "trackpad-pirata"
 
-    def installed(self):
+    def installed(self) -> bool:
         return FILE.exists() and FILE.read_text() == RULES
 
-    def install(self):
+    def install(self) -> None:
         sh.write_as_root(FILE, RULES)
-        sh.run("sudo", "udevadm", "control", "--reload")
-
-    def uninstall(self):
-        sh.run("sudo", "rm", str(FILE))
-        sh.run("sudo", "udevadm", "control", "--reload")
+        # Where udev is not running, as in a container, there is nothing to reload: it reads the rules when it starts.
+        sh.run("sudo", "udevadm", "control", "--reload", check=False)

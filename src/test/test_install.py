@@ -23,10 +23,9 @@ from formulae.catalog import Catalog
 from formulae.formula import Formula
 from utils import sh
 class Fake(Formula):
-    def __init__(self, name): self.name = name
+    def __init__(self, name: str): self.name = name
     def installed(self): return False
     def install(self): pass
-    def uninstall(self): pass
 cli.ask_for_sudo = lambda: None
 cli.distro = lambda: "fedora"
 cli.os.getuid = lambda: 1000
@@ -41,8 +40,10 @@ from utils import sh  # noqa: E402
 class Processes(unittest.TestCase):
     def test_run_reports_failures(self):
         self.assertTrue(sh.run("true"))
-        self.assertFalse(sh.run("false"))
-        self.assertFalse(sh.run("no-such-command"))
+        for command in ("false", "no-such-command"):
+            self.assertFalse(sh.run(command, check=False))
+            with self.assertRaisesRegex(sh.CommandFailed, "see the output above"):
+                sh.run(command)
         self.assertEqual(sh.output("echo", "hi"), "hi\n")
         self.assertEqual(sh.output("sh", "-c", "echo hi; exit 1"), "")
         self.assertEqual(sh.output("no-such-command"), "")
@@ -51,11 +52,13 @@ class Processes(unittest.TestCase):
         self.assertFalse(sh.ok("no-such-command"))
 
     def test_failed_download_of_a_script(self):
-        self.assertFalse(sh.run_script("file:///missing.sh"))
-        self.assertTrue(sh.run_script(Path(self.script("test $A = 1")).as_uri(), A=1))
-        self.assertFalse(sh.run_script(Path(self.script("test $A = 2")).as_uri(), A=1))
+        with self.assertRaises(sh.CommandFailed):
+            sh.run_script("file:///missing.sh")
+        sh.run_script(Path(self.script("test $A = 1")).as_uri(), A=1)
+        with self.assertRaises(sh.CommandFailed):
+            sh.run_script(Path(self.script("test $A = 2")).as_uri(), A=1)
 
-    def script(self, body):
+    def script(self, body: str) -> str:
         file = tempfile.NamedTemporaryFile("w")
         self.addCleanup(file.close)
         file.write(body)
@@ -80,7 +83,9 @@ class Processes(unittest.TestCase):
         self.assertEqual(result.stdout.count(b"\n"), 1)
         self.assertEqual(result.stderr, b"")
 
-    def install(self, *command, source=b"", **environment):
+    def install(
+        self, *command: str | Path, source: bytes = b"", **environment: str
+    ) -> subprocess.CompletedProcess[bytes]:
         """Runs install.sh where only the commands it needs can be found, so not sudo."""
         with tempfile.TemporaryDirectory() as home:
             home = Path(home)
@@ -93,11 +98,11 @@ class Processes(unittest.TestCase):
             self.assertEqual(list((home / "tmp").iterdir()), [], "left files behind")
             return result
 
-    def pipe(self, source, *arguments, **environment):
+    def pipe(self, source: bytes, *arguments: str, **environment: str) -> subprocess.CompletedProcess[bytes]:
         """Runs the source as `curl ... | bash` does."""
         return self.install(BASH, "-s", "--", *arguments, source=source, **environment)
 
-    def clone(self, directory):
+    def clone(self, directory: Path) -> Path | str:
         """Puts install.sh in the directory, next to a command line that only shows its arguments."""
         (directory / "src").mkdir(parents=True)
         (directory / "src/cli.py").write_text("import sys\nprint('CLI', *sys.argv[1:])\nsys.exit(3)\n")

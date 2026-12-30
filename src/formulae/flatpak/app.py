@@ -1,25 +1,21 @@
+from typing import Self
+
 from utils import sh
 
-from ..formula import Formula
+from ..formula import BatchFormula
 from .flathub import Flathub
 
 
-class FlatpakApp(Formula):
+class FlatpakApp(BatchFormula):
     runtime_dependencies = (Flathub(),)
     batch = "flatpaks"
 
-    def __init__(self, name):
+    def __init__(self, name: str) -> None:
         self.name = name
 
-    def installed(self):
+    def installed(self) -> bool:
         return sh.ok("flatpak", "info", self.name)
 
-    def install(self):
-        self.install_batch([self])
-
     @classmethod
-    def install_batch(cls, apps):
+    def install_batch(cls, apps: list[Self]) -> None:
         sh.run("sudo", "flatpak", "install", "-y", "--noninteractive", "flathub", *[app.name for app in apps])
-
-    def uninstall(self):
-        sh.run("sudo", "flatpak", "uninstall", "-y", "--noninteractive", self.name)

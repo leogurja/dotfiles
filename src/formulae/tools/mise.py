@@ -14,12 +14,8 @@ class Mise(Formula):
     name = "mise"
     install_dependencies = (DnfPackage("curl"),)
 
-    def installed(self):
+    def installed(self) -> bool:
         return MISE.exists()
 
-    def install(self):
+    def install(self) -> None:
         sh.run_script("https://mise.run", MISE_INSTALL_PATH=MISE)
-
-    def uninstall(self):
-        """Leaves the tools it installed, in ~/.local/share/mise."""
-        MISE.unlink()

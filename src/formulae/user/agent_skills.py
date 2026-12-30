@@ -12,7 +12,7 @@ LOCK = Path(__file__).resolve().parents[3] / "home/dot_agents/dot_skill-lock.jso
 SKILLS = Path.home() / ".agents/skills"
 
 
-def skills(*arguments):
+def skills(*arguments: str) -> bool:
     # Not the npx in PATH, which only works after the dotfiles choose a default version of Node.js.
     return sh.run(*mise("exec", "node@latest", "--", "npx", "-y", "skills", *arguments))
 
@@ -23,18 +23,18 @@ class AgentSkills(Formula):
     name = "agent-skills"
     install_dependencies = (MiseTool("node"), DnfPackage("git"))
 
-    def names(self, present):
+    def names(self, present: bool) -> list[str]:
         """Returns the names of the skills in the lock file that are there, or of those that are not."""
         names = json.loads(LOCK.read_text())["skills"]
         return [name for name in names if (SKILLS / name / "SKILL.md").exists() == present]
 
-    def installed(self):
+    def installed(self) -> bool:
         return not self.names(present=False)
 
-    def removable(self):
+    def partially_installed(self) -> bool:
         return bool(self.names(present=True))
 
-    def install(self):
+    def install(self) -> None:
         lock = json.loads(LOCK.read_text())
         sources = {}
         for name in self.names(present=False):
@@ -47,7 +47,3 @@ class AgentSkills(Formula):
             # Without --no-lockfile it would change the lock file, which is one of the dotfiles.
             options = ["-g", "-y", "-q", "--no-lockfile", "--agent", *lock["lastSelectedAgents"]]
             skills("install", source, *options, "--skill", *names)
-
-    def uninstall(self):
-        """Also takes them out of the lock file in the home directory, so the dotfiles count as changed."""
-        skills("remove", *self.names(present=True), "-g", "-y", "-q")

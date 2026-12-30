@@ -12,13 +12,12 @@ curl -fsSL https://raw.githubusercontent.com/leogurja/dotfiles/master/install.sh
 
 It installs the packages, Node.js (with [mise](https://mise.jdx.dev)), pnpm, Claude Code, these dotfiles, the agent skills and the Flatpaks, logs in to GitHub and makes fish the login shell. It is safe to run again.
 
-It is made of formulae, in `src/formulae/`. Each one installs, uninstalls and checks for one thing, and names the formulae it needs to be installed and to run. In fish, `dots` manages them (elsewhere, `./src/cli.py`):
+It is made of formulae, in `src/formulae/`. Each one installs and checks for one thing, and names the formulae it needs to be installed and to run. In fish, `dots` manages them (elsewhere, `./src/cli.py`):
 
 ```bash
 dots list                 # what is installed, with each package list in one line; or: dots status
 dots list all             # with the dependencies too
 dots install fd-find gh   # with their dependencies; without names, everything
-dots remove fd-find       # refused while another formula needs it
 dots sync-flatpaks        # ask what to do with the apps that are only in the package list or only here
 dots help
 ```
@@ -38,7 +37,7 @@ chezmoi diff
 
 The lists are in `config/`. To add a package, prefer Flatpak for desktop apps and dnf for the rest. A package that needs an extra repository gets it in `src/formulae/dnf/package.py`.
 
-One command installs all the dnf packages that are missing, and another all the Flatpaks. If that command fails because of one of them, none are installed.
+One command installs all the dnf packages that are missing, and another all the Flatpaks. If that command fails because of one of them, none are installed. The same happens if one of them needs something that failed, such as its repository.
 
 Test the setup with `python3 -m unittest discover src/test` (seconds, everything faked) and `./src/test/container.py` (minutes, from scratch in podman).
 

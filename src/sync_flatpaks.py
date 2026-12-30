@@ -1,10 +1,12 @@
 """Settles, app by app, the differences between the package list of Flatpaks and this machine."""
 
 import sys
+from collections.abc import Callable
 
 from formulae import CONFIG
 from formulae.catalog import Catalog
 from formulae.flatpak.app import FlatpakApp
+from formulae.queue import Queue
 from utils import sh
 
 LIST = CONFIG / "flatpak-install.txt"
@@ -19,7 +21,7 @@ SUMMARY = {
 }
 
 
-def sync(ask_for_sudo):
+def sync(ask_for_sudo: Callable[[], None]) -> dict[str, str] | None:
     """Asks everything, then makes the changes and returns the problems, or None if there was nothing to do."""
     if not sys.stdin.isatty():
         sys.exit("error: sync-flatpaks asks questions, so it needs a terminal")
@@ -46,24 +48,37 @@ def sync(ask_for_sudo):
     list_changed = chosen["a"] or chosen["d"]
     if list_changed:
         LIST.write_text("".join(f"{app}\n" for app in sorted({*listed, *chosen["a"]} - {*chosen["d"]})))
-    catalog = Catalog(map(FlatpakApp, chosen["r"] + chosen["i"]))
     try:
-        return {**catalog.uninstall(chosen["r"]), **catalog.install(chosen["i"])}
+        problems = remove(chosen["r"])
+        return {**problems, **Queue.build(Catalog(map(FlatpakApp, chosen["i"])), chosen["i"]).optimize().run()}
     finally:  # even after Ctrl-C
         if list_changed:
             print(f"\nThe package list changed, remember to commit {LIST}")
 
 
-def table(*arguments):
+def remove(apps: list[str]) -> dict[str, str]:
+    """Removes the apps from the machine, one at a time, and returns the problems, by app."""
+    problems = {}
+    for app in apps:
+        print(f"\n==> Removing {app}")
+        try:
+            sh.run("sudo", "flatpak", "uninstall", "-y", "--noninteractive", app)
+        except sh.CommandFailed as failure:
+            print(f"warning: {app}: {failure}")
+            problems[app] = str(failure)
+    return problems
+
+
+def table(*arguments: str) -> dict[str, str]:
     """Returns the two columns that flatpak shows, as a dictionary."""
     return dict(line.partition("\t")[::2] for line in sh.output("flatpak", *arguments).splitlines())
 
 
-def ask(extra, missing, titles):
+def ask(extra: list[str], missing: list[str], titles: dict[str, str]) -> dict[str, list[str]] | None:
     """Returns the apps by the letter of their answer, or None to change nothing."""
     chosen = {letter: [] for letter in (*SUMMARY, "s")}
 
-    def describe(app):
+    def describe(app: str) -> str:
         return f"{titles[app]} ({app})" if titles.get(app) else app
 
     print("A capital letter also answers for the rest of the same kind.")

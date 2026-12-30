@@ -11,10 +11,10 @@ class GithubLogin(Formula):
     name = "github-login"
     runtime_dependencies = (DnfPackage("gh"),)
 
-    def installed(self):
+    def installed(self) -> bool:
         return sh.ok("gh", "auth", "status", "--hostname", "github.com")
 
-    def install(self):
+    def install(self) -> None:
         command = ["gh", "auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web"]
         try:
             terminal = open("/dev/tty")
@@ -22,6 +22,3 @@ class GithubLogin(Formula):
             raise Failed("there is no terminal, run: gh auth login") from None
         with terminal:
             sh.run(*command, stdin=terminal)
-
-    def uninstall(self):
-        sh.run("gh", "auth", "logout", "--hostname", "github.com")

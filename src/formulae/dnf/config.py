@@ -23,11 +23,8 @@ max_parallel_downloads=10
 class DnfConfig(Formula):
     name = "dnf-config"
 
-    def installed(self):
+    def installed(self) -> bool:
         return FILE.exists() and FILE.read_text() == CUSTOM
 
-    def install(self):
+    def install(self) -> None:
         sh.write_as_root(FILE, CUSTOM)
-
-    def uninstall(self):
-        sh.write_as_root(FILE, DEFAULT)

@@ -11,12 +11,9 @@ class RpmFusion(Formula):
 
     name = "rpm-fusion"
 
-    def installed(self):
+    def installed(self) -> bool:
         return sh.ok("rpm", "-q", *PACKAGES)
 
-    def install(self):
+    def install(self) -> None:
         fedora = sh.output("rpm", "-E", "%fedora").strip()
         sh.run("sudo", "dnf", "install", "-y", *[URL.format(kind, fedora) for kind in ("free", "nonfree")])
-
-    def uninstall(self):
-        sh.run("sudo", "rpm", "-e", *PACKAGES)

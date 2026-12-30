@@ -6,7 +6,7 @@ from ..formula import Formula
 from .mise import Mise
 
 
-def mise(*arguments):
+def mise(*arguments: str) -> tuple[str, ...]:
     # From the home directory, because mise stops in a project whose mise.toml is not trusted.
     return ("mise", "--cd", str(Path.home()), *arguments)
 
@@ -16,14 +16,11 @@ class MiseTool(Formula):
 
     runtime_dependencies = (Mise(),)
 
-    def __init__(self, name):
+    def __init__(self, name: str) -> None:
         self.name = name
 
-    def installed(self):
+    def installed(self) -> bool:
         return sh.ok(*mise("where", f"{self.name}@latest"))
 
-    def install(self):
+    def install(self) -> None:
         sh.run(*mise("install", f"{self.name}@latest"))
-
-    def uninstall(self):
-        sh.run(*mise("uninstall", "--all", self.name))

@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 HEAVY = {"distrobox", "gamescope", "podman-compose", "python3-devel", "steam", "steam-devices"}
@@ -31,29 +32,29 @@ EXEC += ["-e", "DOTFILES_REPO=file:///home/tester/dotfiles"]
 EXEC += ["-e", "DOTFILES_ARCHIVE=file:///home/tester/dotfiles.tar.gz"]
 
 
-def podman(*arguments, check=False, **options):
+def podman(*arguments: str, check: bool = False, **options: Any) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(["podman", *arguments], capture_output=True, text=True, **options)
     if check and result.returncode != 0:
         sys.exit(f"podman {arguments[0]} failed: {result.stderr}")
     return result
 
 
-def as_user(*command, **options):
+def as_user(*command: str, **options: Any) -> subprocess.CompletedProcess[str]:
     return podman(*EXEC, name, *command, **options)
 
 
-def check(description, passed, details=""):
+def check(description: str, passed: object, details: str = "") -> None:
     global failed
     failed = failed or not passed
     print(f"  ok    {description}" if passed else f"  FAIL  {description}: {details[-500:]}", flush=True)
 
 
-def check_command(description, *command):
+def check_command(description: str, *command: str) -> None:
     result = as_user(*command)
     check(description, result.returncode == 0, result.stdout + result.stderr)
 
 
-def install(log):
+def install(log: str) -> tuple[str, set[str]]:
     """Runs install.sh as `curl | bash` does and returns its log and what failed."""
     print(f"log in {logs / log}", flush=True)
     with open(logs / log, "w") as file:
@@ -65,7 +66,7 @@ def install(log):
     return text, set(re.findall(r"^  - (.*?): ", text, re.M)) - EXPECTED
 
 
-def copy_repo(target):
+def copy_repo(target: Path) -> None:
     """A copy of the working tree, committed, so that chezmoi can clone it."""
     files = subprocess.run(
         ["git", "-C", ROOT, "ls-files", "-co", "--exclude-standard", "-z"], capture_output=True, text=True, check=True
@@ -87,8 +88,6 @@ def test():
     text, problems = install("1.log")
     check("has no unexpected problem", not problems, str(problems))
     check("does not show the files it writes", "max_parallel_downloads" not in text, text)
-    reason = as_user("dnf", "repoquery", "--installed", "--qf", "%{reason}", "make").stdout
-    check("keeps a package that was only a dependency", reason == "User", reason)
     for tool in TOOLS:
         check_command(f"{tool} works in fish", "fish", "-lc", f"{tool} --version")
     check_command("node and gh work in an interactive bash", "bash", "-ic", "node --version && gh --version")
@@ -118,43 +117,16 @@ def test():
     check_command("still applies the other dotfiles", "grep", "-qx", "# new version", ".config/topgrade.toml")
     installs = re.findall(r"^==> Installing (.+)$", text, re.M)
     check("installs nothing again", {"dotfiles"} <= set(installs) <= {"dotfiles", *EXPECTED}, str(installs))
-
-    test_remove()
-
-
-def setup(*arguments):
-    """Runs the command line from the clone and returns what it printed."""
-    result = as_user("dotfiles/src/cli.py", *arguments)
-    with open(logs / "remove.log", "a") as file:
-        file.write(result.stdout + result.stderr)
-    return result.stdout
-
-
-def test_remove():
-    print(f"log in {logs / 'remove.log'}", flush=True)
-    text = setup("remove", "mise", "fish", "dotfiles")
-    check("keeps mise while it is needed", "- mise: needed by node" in text, text)
-    check("keeps fish while it is the login shell", "- fish: needed by login-shell" in text, text)
-    check("keeps dotfiles that were not pushed", "- dotfiles: the clone may have work" in text, text)
-
-    as_user("git", "-C", ".local/share/chezmoi", "checkout", "-q", ".")
-    names = "login-shell trackpad-pirata fish agent-skills dotfiles node witr mise pnpm gh chezmoi cloc fd-find".split()
-    names += ["ripgrep", "starship", "topgrade", "claude-code", "atim/starship", "lilay/topgrade"]
-    names += [*THEMES, "flathub", "dnf-config"]
-    text = setup("remove", *names)
-    check("removes everything else", "All done" in text, text)
-    text = setup("list", "all")
-    missing = set(re.findall(r"^missing +(\S+)$", text, re.M))
-    for some in re.findall(r"^partially .*\(missing: (.*)\)$", text, re.M):
-        missing.update(some.split(", "))
-    expected = {"flatpak-install.txt", *names} - THEMES  # the only ones in that list
-    check("nothing is left", expected <= missing, str(expected - missing))
-    check_command("leaves the files the dotfiles wrote", "test", "-f", ".config/topgrade.toml")
+    listed = as_user("fish", "-lc", "dots list all").stdout
+    found = re.findall(r"^(installed|partially installed|missing dependencies|missing) +(\S+)", listed, re.M)
+    others = {name: status for status, name in found if status != "installed"}
+    expected = {"dotfiles": "partially installed", "github-login": "missing"}
+    check("lists only those as not installed", len(found) > 10 and others == expected, listed)
 
 
 containerfile = f"""
 FROM {IMAGE}
-RUN dnf install -y systemd sudo curl python3 make && dnf mark dependency -y make
+RUN dnf install -y systemd sudo curl python3
 RUN useradd -m -s /bin/bash tester && echo 'tester ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/tester
 CMD ["/sbin/init"]
 """

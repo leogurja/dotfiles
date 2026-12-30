@@ -23,16 +23,16 @@ from .user.login_shell import LoginShell
 CONFIG = Path(__file__).resolve().parents[2] / "config"
 
 
-def read_list(name):
+def read_list(name: str) -> list[str]:
     return (CONFIG / name).read_text().split()
 
 
-def package_lists():
+def package_lists() -> dict[str, list[str]]:
     """Returns the names of the formulae that come from each list."""
     return {name: read_list(name) for name in ("fedora-install.txt", "flatpak-install.txt")}
 
 
-def make_catalog():
+def make_catalog() -> Catalog:
     lists = package_lists()
     return Catalog(
         [

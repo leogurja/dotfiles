@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Tests for how formulae are ordered, installed and uninstalled."""
+"""Tests for the catalog, and for the queue that installs what it lacks."""
 
 import sys
 import unittest
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Self
 from unittest import mock
 
 sys.dont_write_bytecode = True
@@ -11,40 +13,64 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from formulae.catalog import Catalog  # noqa: E402
 from formulae.failed import Failed  # noqa: E402
-from formulae.formula import Formula  # noqa: E402
+from formulae.formula import BatchFormula, Formula  # noqa: E402
+from formulae.queue import Batch, Queue  # noqa: E402
 
 
 class Fake(Formula):
-    def __init__(self, name, *runtime, install=(), installed=False, broken=False):
+    def __init__(
+        self,
+        name: str,
+        *runtime: Formula,
+        install: Iterable[Formula] = (),
+        installed: bool = False,
+        partially: bool = False,
+        broken: bool = False,
+    ) -> None:
         self.name = name
         self.runtime_dependencies = runtime
         self.install_dependencies = tuple(install)
         self.present = installed
+        self.partially = partially
         self.broken = broken
 
     def installed(self):
+        log.append(f"?{self.name}")
         return self.present
+
+    def partially_installed(self):
+        return self.partially
 
     def install(self):
         log.append(f"+{self.name}")
-        self.present = not self.broken
-
-    def uninstall(self):
-        log.append(f"-{self.name}")
-        self.present = self.broken
+        if self.broken:
+            raise Failed("broken")
 
 
-class Package(Fake):
+class Package(BatchFormula, Fake):
     batch = "packages"
 
     @classmethod
-    def install_batch(cls, formulae):
+    def install_batch(cls, formulae: list[Self]) -> None:
         log.append("+" + "+".join(formula.name for formula in formulae))
-        for formula in formulae:  # together, or not at all
-            formula.present = not any(other.broken for other in formulae)
+        if any(formula.broken for formula in formulae):  # together, or not at all
+            raise Failed("broken")
 
 
-class CatalogTest(unittest.TestCase):
+class App(Package):
+    batch = "apps"
+
+
+def installs() -> list[str]:
+    return [line for line in log if line.startswith("+")]
+
+
+def names(queue: Queue) -> list[str | list[str]]:
+    """The names of what is in the queue, with those of a batch in a list of their own."""
+    return [[formula.name for formula in item.formulae] if isinstance(item, Batch) else item.name for item in queue.items]
+
+
+class Quiet(unittest.TestCase):
     def setUp(self):
         global log
         log = []
@@ -52,12 +78,8 @@ class CatalogTest(unittest.TestCase):
         printing.start()
         self.addCleanup(printing.stop)
 
-    def test_dependencies_come_first_and_once(self):
-        mise = Fake("mise", install=[Fake("curl")])
-        catalog = Catalog([Fake("node", mise), Fake("witr", mise), mise])
-        self.assertEqual(catalog.install(["node", "witr"]), {})
-        self.assertEqual(log, ["+curl", "+mise", "+node", "+witr"])
 
+class CatalogTest(Quiet):
     def test_dependencies_are_part_of_the_catalog(self):
         node = Fake("node", Fake("mise", install=[Fake("curl")]))
         self.assertEqual(Catalog([node]).names(), ["curl", "mise", "node"])
@@ -65,141 +87,6 @@ class CatalogTest(unittest.TestCase):
     def test_leaves_are_what_no_other_formula_depends_on(self):
         mise = Fake("mise", install=[Fake("curl")])
         self.assertEqual(Catalog([Fake("node", mise), mise, Fake("steam")]).leaves(), ["node", "steam"])
-
-    def test_the_same_dependency_can_be_created_twice(self):
-        catalog = Catalog([Fake("node", Fake("mise")), Fake("witr", Fake("mise"))])
-        catalog.install(["node", "witr"])
-        self.assertEqual(log, ["+mise", "+node", "+witr"])
-
-    def test_installs_only_what_was_asked_for(self):
-        Catalog([Fake("a"), Fake("b")]).install(["b"])
-        self.assertEqual(log, ["+b"])
-
-    def test_installed_formulae_are_skipped(self):
-        Catalog([Fake("node", Fake("mise", installed=True))]).install(["node"])
-        self.assertEqual(log, ["+node"])
-
-    def test_a_failure_stops_only_what_depends_on_it(self):
-        mise = Fake("mise", install=[Fake("curl", broken=True)])
-        problems = Catalog([Fake("node", mise), Fake("steam")]).install(["node", "steam"])
-        self.assertEqual(log, ["+curl", "+steam"])
-        self.assertEqual(problems, {"curl": mock.ANY, "mise": "needs curl", "node": "needs mise"})
-        self.assertEqual(list(problems), ["curl", "mise", "node"])
-
-    def test_what_is_installed_does_not_need_its_install_dependencies(self):
-        curl = Fake("curl", broken=True)
-        catalog = Catalog([Fake("mise", install=[curl], installed=True), Fake("pnpm", install=[curl])])
-        self.assertEqual(catalog.install(["mise"]), {})
-        self.assertEqual(log, [])  # not even installed
-        self.assertEqual(catalog.install(["mise", "pnpm"]), {"curl": mock.ANY, "pnpm": "needs curl"})
-
-    def test_what_is_installed_still_needs_its_runtime_dependencies(self):
-        catalog = Catalog([Fake("node", Fake("mise"), installed=True)])
-        self.assertEqual(catalog.install(["node"]), {})
-        self.assertEqual(log, ["+mise"])
-        catalog = Catalog([Fake("node", Fake("mise", broken=True), installed=True)])
-        self.assertEqual(catalog.install(["node"]), {"mise": mock.ANY, "node": "needs mise"})
-
-    def test_the_reason_of_a_failure_is_kept(self):
-        login = Fake("login")
-        login.install = mock.Mock(side_effect=Failed("no terminal"))
-        self.assertEqual(Catalog([login]).install(["login"]), {"login": "no terminal"})
-
-    def test_a_batch_is_installed_at_once_where_its_first_formula_would_be(self):
-        login = Fake("login", Package("gh"))
-        catalog = Catalog([Fake("config"), login, Package("fd"), Fake("node"), Package("fish")])
-        self.assertEqual(catalog.install(catalog.names()), {})
-        self.assertEqual(log, ["+config", "+gh+fd+fish", "+login", "+node"])
-
-    def test_what_a_batch_depends_on_comes_first(self):
-        catalog = Catalog([Package("fd"), Fake("node"), Package("steam", Fake("rpm-fusion"))])
-        catalog.install(catalog.names())
-        self.assertEqual(log, ["+rpm-fusion", "+fd+steam", "+node"])
-
-    def test_a_batch_has_only_what_is_needed_and_missing(self):
-        mise = Fake("mise", install=[Package("curl")])
-        catalog = Catalog([Package("fd"), Package("make", installed=True), Package("gh"), mise])
-        catalog.install(["fd", "make", "mise"])
-        self.assertEqual(log, ["+fd+curl", "+mise"])
-
-    def test_a_batch_that_fails_stops_only_what_depends_on_it(self):
-        mise = Fake("mise", install=[Package("curl")])
-        catalog = Catalog([Package("nope", broken=True), Package("fd"), mise, Fake("trackpad")])
-        problems = catalog.install(catalog.names())
-        self.assertEqual(log, ["+nope+fd+curl", "+trackpad"])
-        self.assertEqual(list(problems), ["packages", "mise"])  # one line for the batch
-        for name in ("nope", "fd", "curl"):
-            self.assertIn(name, problems["packages"])
-        self.assertEqual(problems["mise"], "needs curl")
-
-    def test_a_batch_leaves_out_what_misses_a_dependency(self):
-        starship = Package("starship", Fake("copr", broken=True))
-        catalog = Catalog([starship, Package("fd"), Package("fish")])
-        problems = catalog.install(catalog.names())
-        self.assertEqual(log, ["+copr", "+fd+fish"])
-        self.assertEqual(problems, {"copr": mock.ANY, "starship": "needs copr"})
-
-    def test_a_batch_that_misses_the_same_dependency_is_one_problem(self):
-        flathub = Fake("flathub", broken=True)
-        catalog = Catalog([Package("frog", flathub), Package("zen", flathub), Package("fd")])
-        problems = catalog.install(catalog.names())
-        self.assertEqual(log, ["+flathub", "+fd"])
-        self.assertEqual(problems, {"flathub": mock.ANY, "packages": "needs flathub (frog, zen)"})
-
-    def test_a_batch_can_have_two_problems(self):
-        copr = Fake("copr", broken=True)
-        catalog = Catalog([Package("a", copr), Package("b", copr), Package("c", broken=True), Package("d")])
-        problems = catalog.install(catalog.names())
-        for text in ("needs copr (a, b)", "(c, d)"):
-            self.assertIn(text, problems["packages"])
-
-    def test_a_formula_does_not_share_a_batch_with_what_it_depends_on(self):
-        catalog = Catalog([Package("plugin", Fake("repository", Package("tool"))), Package("fd")])
-        self.assertEqual(catalog.install(catalog.names()), {})
-        self.assertEqual(log, ["+tool+fd", "+repository", "+plugin"])
-
-    def test_uninstall_does_not_use_batches(self):
-        catalog = Catalog([Package("fd", installed=True), Package("gh", installed=True)])
-        self.assertEqual(catalog.uninstall(["fd", "gh"]), {})
-        self.assertEqual(log, ["-gh", "-fd"])
-
-    def test_uninstall(self):
-        catalog = Catalog([Fake("node", Fake("mise", installed=True), installed=True)])
-        self.assertEqual(catalog.uninstall(["node"]), {})
-        self.assertEqual(log, ["-node"])
-
-    def test_uninstall_skips_what_is_not_installed(self):
-        self.assertEqual(Catalog([Fake("fd")]).uninstall(["fd"]), {})
-        self.assertEqual(log, [])
-
-    def test_uninstall_refuses_while_something_installed_runs_on_it(self):
-        mise = Fake("mise", installed=True)
-        catalog = Catalog([mise, Fake("node", mise, installed=True), Fake("witr", mise)])
-        self.assertEqual(catalog.uninstall(["mise"]), {"mise": "needed by node"})
-        self.assertEqual(log, [])
-
-    def test_uninstall_does_not_keep_install_dependencies(self):
-        curl = Fake("curl", installed=True)
-        catalog = Catalog([Fake("mise", install=[curl], installed=True)])
-        self.assertEqual(catalog.uninstall(["curl"]), {})
-        self.assertEqual(log, ["-curl"])
-
-    def test_uninstall_removes_dependents_first(self):
-        catalog = Catalog([Fake("node", Fake("mise", installed=True), installed=True)])
-        self.assertEqual(catalog.uninstall(["mise", "node"]), {})
-        self.assertEqual(log, ["-node", "-mise"])
-
-    def test_uninstall_handles_what_is_half_installed(self):
-        half = Fake("dotfiles", Fake("git", installed=True))
-        half.removable = lambda: "-dotfiles" not in log
-        catalog = Catalog([half])
-        self.assertEqual(catalog.uninstall(["git"]), {"git": "needed by dotfiles"})
-        self.assertEqual(catalog.uninstall(["git", "dotfiles"]), {})
-        self.assertEqual(log, ["-dotfiles", "-git"])
-
-    def test_uninstall_reports_failures(self):
-        catalog = Catalog([Fake("fd", installed=True, broken=True)])
-        self.assertEqual(list(catalog.uninstall(["fd"])), ["fd"])
 
     def test_different_formulae_cannot_share_a_name(self):
         class Other(Fake):
@@ -217,6 +104,176 @@ class CatalogTest(unittest.TestCase):
 
         with self.assertRaises(TypeError):
             Incomplete()
+
+        class IncompleteBatch(BatchFormula, Fake):
+            batch = "incomplete"
+
+        with self.assertRaises(TypeError):
+            IncompleteBatch("a")
+
+    def test_status(self):
+        catalog = Catalog([Fake("fd", installed=True), Fake("gh"), Fake("dotfiles", partially=True)])
+        statuses = {name: catalog.status(name) for name in catalog.names()}
+        self.assertEqual(statuses, {"fd": "installed", "gh": "missing", "dotfiles": "partially installed"})
+
+    def test_what_lacks_something_it_runs_on_has_missing_dependencies(self):
+        for mise in (Fake("mise"), Fake("mise", partially=True)):
+            with self.subTest(partially=mise.partially):
+                catalog = Catalog([Fake("npm", Fake("node", mise, installed=True), installed=True)])
+                self.assertEqual(catalog.status("node"), "missing dependencies")
+                self.assertEqual(catalog.status("npm"), "missing dependencies")  # even if indirectly
+
+    def test_what_is_installed_does_not_need_its_install_dependencies(self):
+        catalog = Catalog([Fake("mise", install=[Fake("curl")], installed=True)])
+        self.assertEqual(catalog.status("mise"), "installed")
+
+    def test_what_is_missing_is_missing_whatever_it_runs_on(self):
+        self.assertEqual(Catalog([Fake("node", Fake("mise"))]).status("node"), "missing")
+
+    def test_the_machine_is_asked_only_once(self):
+        mise = Fake("mise", installed=True)
+        catalog = Catalog([Fake("node", mise, installed=True), Fake("witr", mise, installed=True)])
+        for name in ("node", "witr", "mise", "node"):
+            catalog.status(name)
+        self.assertEqual(sorted(log), ["?mise", "?node", "?witr"])
+
+
+class QueueTest(Quiet):
+    def install(self, catalog: Catalog, asked: list[str] | None = None) -> dict[str, str]:
+        return Queue.build(catalog, asked or catalog.names()).optimize().run()
+
+    # What is in the queue.
+
+    def test_dependencies_come_first_and_once(self):
+        mise = Fake("mise", install=[Fake("curl")])
+        catalog = Catalog([Fake("node", mise), Fake("witr", mise), mise])
+        self.assertEqual(names(Queue.build(catalog, ["node", "witr"])), ["curl", "mise", "node", "witr"])
+
+    def test_the_same_dependency_can_be_created_twice(self):
+        catalog = Catalog([Fake("node", Fake("mise")), Fake("witr", Fake("mise"))])
+        self.assertEqual(names(Queue.build(catalog, ["node", "witr"])), ["mise", "node", "witr"])
+
+    def test_only_what_was_asked_for(self):
+        self.assertEqual(names(Queue.build(Catalog([Fake("a"), Fake("b")]), ["b"])), ["b"])
+
+    def test_in_the_order_of_the_catalog(self):
+        self.assertEqual(names(Queue.build(Catalog([Fake("a"), Fake("b")]), ["b", "a"])), ["a", "b"])
+
+    def test_what_is_installed_is_left_out(self):
+        curl = Fake("curl")
+        mise = Fake("mise", install=[curl], installed=True)
+        catalog = Catalog([Fake("node", mise), Fake("pnpm", install=[curl]), Package("fd", installed=True)])
+        self.assertEqual(names(Queue.build(catalog, ["node", "mise", "fd"])), ["node"])
+        self.assertEqual(names(Queue.build(catalog, catalog.names())), ["curl", "node", "pnpm"])
+
+    def test_what_lacks_something_it_runs_on_is_installed_again(self):
+        catalog = Catalog([Fake("npm", Fake("node", Fake("mise"), installed=True), installed=True)])
+        self.assertEqual(names(Queue.build(catalog, ["npm"])), ["mise", "node", "npm"])
+
+    def test_what_is_partially_installed_is_installed(self):
+        catalog = Catalog([Fake("dotfiles", partially=True)])
+        self.assertEqual(names(Queue.build(catalog, ["dotfiles"])), ["dotfiles"])
+
+    def test_nothing_is_installed_while_building_or_optimizing(self):
+        catalog = Catalog([Fake("node", Fake("mise")), Package("fd")])
+        Queue.build(catalog, catalog.names()).optimize()
+        self.assertEqual(installs(), [])
+
+    # What is joined.
+
+    def test_a_batch_is_where_the_first_of_its_formulae_was(self):
+        login = Fake("login", Package("gh"))
+        catalog = Catalog([Fake("config"), login, Package("fd"), Fake("node"), Package("fish")])
+        queue = Queue.build(catalog, catalog.names())
+        self.assertEqual(names(queue), ["config", "gh", "login", "fd", "node", "fish"])
+        self.assertEqual(names(queue.optimize()), ["config", ["gh", "fd", "fish"], "login", "node"])
+
+    def test_what_a_batch_depends_on_comes_first(self):
+        catalog = Catalog([Package("fd"), Fake("node"), Package("steam", Fake("rpm-fusion"))])
+        queue = Queue.build(catalog, catalog.names()).optimize()
+        self.assertEqual(names(queue), ["rpm-fusion", ["fd", "steam"], "node"])
+
+    def test_a_batch_takes_only_formulae_of_its_class(self):
+        catalog = Catalog([Package("fd"), App("zen"), Package("gh"), App("frog")])
+        self.assertEqual(names(Queue.build(catalog, catalog.names()).optimize()), [["fd", "gh"], ["zen", "frog"]])
+
+    def test_a_batch_can_have_a_single_formula(self):
+        catalog = Catalog([Fake("mise", install=[Package("curl")]), Package("fd", installed=True)])
+        self.assertEqual(names(Queue.build(catalog, catalog.names()).optimize()), [["curl"], "mise"])
+
+    def test_a_batch_depends_on_what_its_formulae_depend_on(self):
+        copr = Fake("copr")
+        batch = Batch([Package("tool"), Package("starship", copr), Package("plugin", Package("tool"), copr)])
+        self.assertEqual(batch.dependencies, (copr,))  # once, and not on its own formulae
+
+    def test_a_batch_cannot_be_in_the_middle_of_itself(self):
+        catalog = Catalog([Package("plugin", Fake("repository", Package("tool"))), Package("fd")])
+        queue = Queue.build(catalog, catalog.names())
+        with self.assertRaisesRegex(ValueError, "packages cannot be one batch"):
+            queue.optimize()
+
+    def test_optimizing_changes_only_how_many_commands_install(self):
+        mise = Fake("mise", install=[Package("curl")])
+        catalog = Catalog([Fake("login", Package("gh")), Package("fd"), mise, App("zen", Fake("flathub")), App("frog")])
+        queue = Queue.build(catalog, catalog.names())
+        self.assertEqual(queue.run(), {})
+        one_by_one = installs()
+        self.assertEqual(one_by_one, ["+gh", "+login", "+fd", "+curl", "+mise", "+flathub", "+zen", "+frog"])
+        log.clear()
+        self.assertEqual(queue.optimize().run(), {})
+        self.assertEqual(installs(), ["+gh+fd+curl", "+login", "+mise", "+flathub", "+zen+frog"])
+        self.assertEqual(sorted("".join(installs())[1:].split("+")), sorted("".join(one_by_one)[1:].split("+")))
+
+    # What runs.
+
+    def test_installs_in_order(self):
+        mise = Fake("mise", install=[Fake("curl")])
+        self.assertEqual(self.install(Catalog([Fake("node", mise), Fake("witr", mise)])), {})
+        self.assertEqual(installs(), ["+curl", "+mise", "+node", "+witr"])
+
+    def test_nothing_is_checked_after_installing(self):
+        catalog = Catalog([Fake("gh", Fake("fd"))])
+        self.assertEqual(self.install(catalog), {})
+        self.assertEqual(log, ["?fd", "?gh", "+fd", "+gh"])
+
+    def test_a_failure_leaves_out_only_what_depends_on_it(self):
+        mise = Fake("mise", install=[Fake("curl", broken=True)])
+        problems = self.install(Catalog([Fake("node", mise), Fake("steam")]))
+        self.assertEqual(installs(), ["+curl", "+steam"])
+        self.assertEqual(problems, {"curl": "broken", "mise": "needs curl", "node": "needs mise"})
+        self.assertEqual(list(problems), ["curl", "mise", "node"])
+
+    def test_what_lacks_something_that_fails_is_a_problem_too(self):
+        catalog = Catalog([Fake("node", Fake("mise", broken=True), installed=True)])
+        self.assertEqual(self.install(catalog), {"mise": "broken", "node": "needs mise"})
+
+    def test_what_is_installed_does_not_wait_for_what_installed_it(self):
+        tool = Package("tool")
+        catalog = Catalog([App("app", install=[tool], installed=True), Fake("other", install=[tool])])
+        self.assertEqual(self.install(catalog, ["app", "other"]), {})
+        self.assertEqual(installs(), ["+tool", "+other"])
+
+    def test_the_reason_of_a_failure_is_kept(self):
+        login = Fake("login")
+        login.install = mock.Mock(side_effect=Failed("no terminal"))
+        self.assertEqual(self.install(Catalog([login])), {"login": "no terminal"})
+
+    def test_a_batch_fails_as_one(self):
+        mise = Fake("mise", install=[Package("curl")])
+        catalog = Catalog([Package("nope", broken=True), Package("fd"), mise, Fake("trackpad")])
+        problems = self.install(catalog)
+        self.assertEqual(installs(), ["+nope+fd+curl", "+trackpad"])
+        self.assertEqual(problems, {"packages": "broken", "mise": "needs curl"})
+
+    def test_a_batch_of_one_fails_by_the_name_of_its_formula(self):
+        self.assertEqual(self.install(Catalog([Package("nope", broken=True)])), {"nope": "broken"})
+
+    def test_a_batch_is_left_out_if_one_of_its_formulae_lacks_something(self):
+        starship = Package("starship", Fake("copr", broken=True))
+        catalog = Catalog([starship, Package("fd"), Fake("login", Package("gh")), Fake("node")])
+        problems = self.install(catalog)
+        self.assertEqual(installs(), ["+copr", "+node"])
+        self.assertEqual(problems, {"copr": "broken", "packages": "needs copr", "login": "needs gh"})
 
 
 if __name__ == "__main__":

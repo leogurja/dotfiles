@@ -1,4 +1,3 @@
-import shutil
 from pathlib import Path
 
 from utils import sh
@@ -7,7 +6,6 @@ from ..dnf.package import DnfPackage
 from ..formula import Formula
 
 CLAUDE = Path.home() / ".local/bin/claude"
-VERSIONS = Path.home() / ".local/share/claude"
 
 
 class ClaudeCode(Formula):
@@ -16,13 +14,8 @@ class ClaudeCode(Formula):
     name = "claude-code"
     install_dependencies = (DnfPackage("curl"),)
 
-    def installed(self):
+    def installed(self) -> bool:
         return CLAUDE.exists()
 
-    def install(self):
+    def install(self) -> None:
         sh.run_script("https://claude.ai/install.sh")
-
-    def uninstall(self):
-        """Leaves the settings and the history, in ~/.claude and ~/.claude.json."""
-        CLAUDE.unlink()  # a link to one of the versions
-        shutil.rmtree(VERSIONS, ignore_errors=True)

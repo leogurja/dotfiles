@@ -10,14 +10,11 @@ REPOS = Path("/etc/yum.repos.d")
 class Copr(Formula):
     """A repository made by the community, named owner/project."""
 
-    def __init__(self, name):
+    def __init__(self, name: str) -> None:
         self.name = name
 
-    def installed(self):
+    def installed(self) -> bool:
         return (REPOS / f"_copr:copr.fedorainfracloud.org:{self.name.replace('/', ':')}.repo").exists()
 
-    def install(self):
+    def install(self) -> None:
         sh.run("sudo", "dnf", "copr", "enable", "-y", self.name)
-
-    def uninstall(self):
-        sh.run("sudo", "dnf", "copr", "remove", self.name)

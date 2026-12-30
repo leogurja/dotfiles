@@ -8,6 +8,7 @@ import re
 import sys
 import tempfile
 import unittest
+from collections.abc import Sequence
 from pathlib import Path
 from unittest import mock
 
@@ -18,12 +19,14 @@ import cli  # noqa: E402
 import formulae  # noqa: E402
 import sync_flatpaks  # noqa: E402
 from utils import sh  # noqa: E402
+from formulae.catalog import Catalog  # noqa: E402
 from formulae.failed import Failed  # noqa: E402
+from formulae.formula import BatchFormula  # noqa: E402
 from formulae.system import trackpad_pirata  # noqa: E402
 from formulae.tools import claude_code, mise, pnpm  # noqa: E402
 from formulae.tools.mise_tool import MiseTool  # noqa: E402
 from formulae.user import agent_skills, github_login, login_shell  # noqa: E402
-from formulae.dnf import copr, package, rpm_fusion  # noqa: E402
+from formulae.dnf import copr, rpm_fusion  # noqa: E402
 from formulae.dnf.package import DnfPackage  # noqa: E402
 from formulae.user.dotfiles import Dotfiles  # noqa: E402
 from formulae.flatpak.flathub import Flathub  # noqa: E402
@@ -36,51 +39,47 @@ class FakeCommands(unittest.TestCase):
         self.calls = []
         self.broken = []  # patterns of commands that fail
         self.outputs = {}  # pattern: what the command prints
-        package.brought_as_dependencies.cache_clear()
-        for name, fake in (("run", self.run_command), ("ok", self.run_command), ("output", self.command_output)):
+        for name, fake in (("run", self.run_or_fail), ("ok", self.run_command), ("output", self.command_output)):
             patch = mock.patch.object(sh, name, fake)
             patch.start()
             self.addCleanup(patch.stop)
 
-    def run_command(self, *command, **options):
+    def run_command(self, *command: str, **options: object) -> bool:
         line = " ".join(map(str, command))
         self.calls.append(line)
         return not any(re.search(pattern, line) for pattern in self.broken)
 
-    def command_output(self, *command):
+    def run_or_fail(self, *command: str, check: bool = True, **options: object) -> bool:
+        worked = self.run_command(*command, **options)
+        if check and not worked:
+            raise sh.CommandFailed
+        return worked
+
+    def command_output(self, *command: str) -> str:
         line = " ".join(map(str, command))
         self.calls.append(line)
         return next((text for pattern, text in self.outputs.items() if re.search(pattern, line)), "")
 
-    def ran(self, pattern):
+    def ran(self, pattern: str) -> list[str]:
         return [call for call in self.calls if re.search(pattern, call)]
 
 
 class Formulae(FakeCommands):
     def test_commands(self):
-        """What each simple formula runs to install and to uninstall."""
+        """What each simple formula runs to install."""
         cases = [
-            (copr.Copr("a/b"), ["sudo dnf copr enable -y a/b"], ["sudo dnf copr remove a/b"]),
-            (
-                # From the home directory, because mise stops in a project whose mise.toml is not trusted.
-                MiseTool("node"),
-                [f"mise --cd {Path.home()} install node@latest"],
-                [f"mise --cd {Path.home()} uninstall --all node"],
-            ),
-            (
-                FlatpakApp("a.b"),
-                ["sudo flatpak install -y --noninteractive flathub a.b"],
-                ["sudo flatpak uninstall -y --noninteractive a.b"],
-            ),
+            (copr.Copr("a/b"), ["sudo dnf copr enable -y a/b"]),
+            # From the home directory, because mise stops in a project whose mise.toml is not trusted.
+            (MiseTool("node"), [f"mise --cd {Path.home()} install node@latest"]),
+            # Alone, as a batch of one.
+            (DnfPackage("fish"), ["sudo dnf install -y fish"]),
+            (FlatpakApp("a.b"), ["sudo flatpak install -y --noninteractive flathub a.b"]),
         ]
-        for formula, install, uninstall in cases:
+        for formula, install in cases:
             with self.subTest(formula.name):
                 self.calls.clear()
                 formula.install()
                 self.assertEqual(self.calls, install)
-                self.calls.clear()
-                formula.uninstall()
-                self.assertEqual(self.calls, uninstall)
 
     def test_mise_tool_is_checked_from_the_home_directory(self):
         self.assertTrue(MiseTool("node").installed())
@@ -90,42 +89,32 @@ class Formulae(FakeCommands):
         fish = DnfPackage("fish")
         self.broken = ["rpm -q fish"]
         self.assertFalse(fish.installed())
-        self.assertFalse(fish.removable())
-        fish.install()
+        DnfPackage.install_batch([fish])
         self.assertTrue(self.ran("^sudo dnf install -y fish$"))
-        self.assertFalse(self.ran("mark"))
         self.broken = []
         self.assertTrue(fish.installed())
-        fish.uninstall()
-        self.assertTrue(self.ran("^sudo rpm -e fish$"))
 
-    def test_dnf_package_that_is_only_a_dependency_is_not_installed_yet(self):
-        # dnf autoremove would remove it once nothing else needs it.
-        self.outputs = {"repoquery --installed": "fish Dependency\nmake Weak Dependency\ngit User\ncurl Group\n"}
-        for name, installed in (("fish", False), ("make", False), ("git", True), ("curl", True), ("other", True)):
-            with self.subTest(name):
-                self.assertEqual(DnfPackage(name).installed(), installed)
-                self.assertTrue(DnfPackage(name).removable())
-        self.assertEqual(len(self.ran("repoquery")), 1)  # it is slow
-        DnfPackage("fish").install()
-        self.assertTrue(self.ran("^sudo dnf mark user -y fish$"))
-        self.assertFalse(self.ran("dnf install"))
-        self.outputs = {"repoquery --installed": "fish User\n"}
+    def test_dnf_package_that_dnf_installed_for_another_is_installed(self):
         self.assertTrue(DnfPackage("fish").installed())
+        self.assertEqual(self.calls, ["rpm -q fish"])  # it does not ask dnf why it is there
 
     def test_dnf_packages_are_installed_by_one_command(self):
-        self.outputs = {"repoquery --installed": "make Dependency\ncurl Dependency\n"}
-        self.broken = ["rpm -q (fish|fd-find)$"]
-        DnfPackage.install_batch([DnfPackage(name) for name in ("fish", "make", "fd-find", "curl")])
-        self.assertEqual(
-            self.ran("^sudo"), ["sudo dnf install -y fish fd-find", "sudo dnf mark user -y make curl"]
-        )
-        self.outputs = {"repoquery --installed": ""}  # it asks dnf again
-        self.assertTrue(DnfPackage("make").installed())
+        DnfPackage.install_batch([DnfPackage(name) for name in ("fish", "fd-find")])
+        self.assertEqual(self.calls, ["sudo dnf install -y fish fd-find"])
 
     def test_flatpaks_are_installed_by_one_command(self):
         FlatpakApp.install_batch([FlatpakApp("a.b"), FlatpakApp("c.d")])
         self.assertEqual(self.calls, ["sudo flatpak install -y --noninteractive flathub a.b c.d"])
+
+    def test_a_command_that_fails_is_a_failure(self):
+        self.broken = ["^sudo dnf install", "^sudo flatpak remote-add", "^mise .* install"]
+        for action in (
+            lambda: DnfPackage.install_batch([DnfPackage("fish")]),
+            Flathub().install,
+            MiseTool("node").install,
+        ):
+            with self.assertRaisesRegex(sh.CommandFailed, "see the output above"):
+                action()
 
     def test_rpm_fusion(self):
         self.outputs = {"rpm -E %fedora": "44\n"}
@@ -154,9 +143,8 @@ class Formulae(FakeCommands):
                 self.assertFalse(formula.installed())
                 file.write_text(trackpad_pirata.RULES)
                 self.assertTrue(formula.installed())
-                self.calls.clear()
-                formula.uninstall()
-                self.assertEqual(self.calls, [f"sudo rm {file}", "sudo udevadm control --reload"])
+                self.broken = ["udevadm"]  # udev is not running, as in a container
+                formula.install()
         self.assertEqual(trackpad_pirata.FILE, Path("/etc/udev/rules.d/99-trackpad-pirata.rules"))
         # Only the knockoff, which has no vendor name, changes driver.
         rule = trackpad_pirata.RULES.splitlines()[-1]
@@ -175,12 +163,6 @@ class Formulae(FakeCommands):
         self.assertFalse(formula.installed())
         formula.install()
         self.assertTrue(self.ran("dnf remove -y firefox libreoffice-\\*"))
-
-    def test_unwanted_packages_cannot_be_brought_back(self):
-        self.calls.clear()
-        with self.assertRaisesRegex(Failed, "not implemented"):
-            UnwantedPackages(["firefox"]).uninstall()
-        self.assertEqual(self.calls, [])
 
     def test_no_unwanted_packages(self):
         # Without patterns, rpm -qa would list every package.
@@ -211,25 +193,18 @@ class Formulae(FakeCommands):
                         (home / file).parent.mkdir(parents=True)
                         (home / file).touch()
                         self.assertTrue(formula.installed())
-                        formula.uninstall()
-                        self.assertFalse(formula.installed())
 
     def test_claude_code(self):
         self.outputs = {"https://claude.ai/install.sh$": "CLAUDE_SCRIPT"}
         formula = claude_code.ClaudeCode()
         with tempfile.TemporaryDirectory() as home:
-            claude, versions = Path(home) / "claude", Path(home) / "versions"
-            with mock.patch.object(claude_code, "CLAUDE", claude), mock.patch.object(claude_code, "VERSIONS", versions):
+            claude = Path(home) / "claude"
+            with mock.patch.object(claude_code, "CLAUDE", claude):
                 self.assertFalse(formula.installed())
                 formula.install()
                 self.assertTrue(self.ran("sh -c CLAUDE_SCRIPT$"), self.calls)
-                versions.mkdir()
-                (versions / "1.2.3").touch()
-                claude.symlink_to(versions / "1.2.3")
+                claude.touch()
                 self.assertTrue(formula.installed())
-                formula.uninstall()
-                self.assertFalse(formula.installed())
-                self.assertEqual(list(Path(home).iterdir()), [])
 
     def test_github_login(self):
         with mock.patch.object(github_login, "open", mock.mock_open(), create=True) as terminal:
@@ -256,8 +231,6 @@ class Formulae(FakeCommands):
         self.assertTrue(self.ran(f"usermod -s {fish.name} "))
         with mock.patch.object(login_shell, "current", lambda: "/usr/bin/fish"):
             self.assertTrue(login_shell.LoginShell().installed())
-        login_shell.LoginShell().uninstall()
-        self.assertTrue(self.ran("usermod -s /bin/bash "))
 
     def test_missing_fish_is_never_the_login_shell(self):
         with mock.patch.object(login_shell, "FISH", Path("/missing")), self.assertRaises(Failed):
@@ -281,25 +254,7 @@ class DotfilesTest(FakeCommands):
         self.assertTrue(Dotfiles().installed())
         self.broken = ["chezmoi verify"]
         self.assertFalse(Dotfiles().installed())
-        self.assertTrue(Dotfiles().removable())
-
-    def test_uninstall_never_loses_work(self):
-        for command in ("status --porcelain", "log HEAD --branches --not --remotes", "stash list"):
-            with self.subTest(command):
-                self.calls.clear()
-                self.outputs = {command: "work"}
-                with self.assertRaisesRegex(Failed, "GitHub"):
-                    Dotfiles().uninstall()
-                self.assertFalse(self.ran("purge"))
-        self.outputs = {}
-        Dotfiles().uninstall()
-        self.assertTrue(self.ran("chezmoi purge --force"))
-
-    def test_uninstall_stops_if_git_cannot_tell(self):
-        self.broken = ["chezmoi git"]
-        with self.assertRaises(Failed):
-            Dotfiles().uninstall()
-        self.assertFalse(self.ran("purge"))
+        self.assertTrue(Dotfiles().partially_installed())
 
 
 class AgentSkillsTest(FakeCommands):
@@ -328,7 +283,7 @@ class AgentSkillsTest(FakeCommands):
             self.addCleanup(patch.stop)
         self.npx = f"mise --cd {Path.home()} exec node@latest -- npx -y skills"
 
-    def have(self, *names):
+    def have(self, *names: str) -> None:
         for name in names:
             (self.skills / name).mkdir(parents=True)
             (self.skills / name / "SKILL.md").touch()
@@ -353,16 +308,11 @@ class AgentSkillsTest(FakeCommands):
     def test_installed_only_with_every_skill(self):
         formula = agent_skills.AgentSkills()
         self.have("someone-elses")
-        self.assertEqual((formula.installed(), formula.removable()), (False, False))
+        self.assertEqual((formula.installed(), formula.partially_installed()), (False, False))
         self.have("tdd")
-        self.assertEqual((formula.installed(), formula.removable()), (False, True))
+        self.assertEqual((formula.installed(), formula.partially_installed()), (False, True))
         self.have("brag", "pr", "old")
-        self.assertEqual((formula.installed(), formula.removable()), (True, True))
-
-    def test_uninstall_leaves_the_skills_that_are_not_in_the_lock(self):
-        self.have("someone-elses", "tdd", "old")
-        agent_skills.AgentSkills().uninstall()
-        self.assertEqual(self.calls, [f"{self.npx} remove tdd old -g -y -q"])
+        self.assertTrue(formula.installed())
 
 
 class RealCatalog(unittest.TestCase):
@@ -401,11 +351,9 @@ class RealCatalog(unittest.TestCase):
                 self.assertLessEqual(set(packages), set(names))
 
     def test_packages_and_flatpaks_have_a_batch_each(self):
-        batches = {}
-        for formula in formulae.make_catalog().formulae.values():
-            batches.setdefault(formula.batch, set()).add(type(formula))
-        del batches[None]
-        self.assertEqual(sorted(map(list, batches.values()), key=str), [[DnfPackage], [FlatpakApp]])
+        every = formulae.make_catalog().formulae.values()
+        batches = {formula.batch: type(formula) for formula in every if isinstance(formula, BatchFormula)}
+        self.assertEqual(batches, {"dnf packages": DnfPackage, "flatpaks": FlatpakApp})
 
     def test_the_login_comes_first_of_what_takes_long(self):
         names = formulae.make_catalog().names()
@@ -414,34 +362,38 @@ class RealCatalog(unittest.TestCase):
 
 
 class FakeMain(FakeCommands):
-    def formula(self, installed, *runtime, removable=None):
-        removable = installed if removable is None else removable
+    def formula(self, installed: bool, *runtime: mock.Mock, partially: bool = False) -> mock.Mock:
         formula = mock.Mock(runtime_dependencies=runtime)
-        formula.configure_mock(**{"installed.return_value": installed, "removable.return_value": removable})
+        formula.configure_mock(**{"installed.return_value": installed, "partially_installed.return_value": partially})
         return formula
 
     def main(
         self,
-        *arguments,
-        distro="fedora",
-        uid=1000,
-        lists={},
-        leaves=("fd", "gh"),
-        terminal=False,
-        environment={},
-        formulae={},
-    ):
+        *arguments: str,
+        distro: str = "fedora",
+        uid: int = 1000,
+        lists: dict[str, list[str]] = {},
+        leaves: Sequence[str] = ("fd", "gh"),
+        terminal: bool = False,
+        environment: dict[str, str] = {},
+        formulae: dict[str, mock.Mock] = {},
+    ) -> int | str | None:
         """Returns the exit code or message; what was printed is in self.printed."""
-        self.catalog = mock.Mock()
-        self.catalog.formulae = {"fd": self.formula(True), "gh": self.formula(False), **formulae}
+        real = Catalog([])
+        real.formulae = {"fd": self.formula(True), "gh": self.formula(False), **formulae}
+        for name, formula in real.formulae.items():
+            formula.name = name
+        self.catalog = mock.Mock(wraps=real)
         self.catalog.names.return_value = ["fd", "gh"]
         self.catalog.leaves.return_value = leaves
-        self.catalog.install.return_value = self.catalog.uninstall.return_value = {}
+        self.queue = mock.Mock()
+        self.queue.build.return_value.optimize.return_value.run.return_value = {}
         printed = io.StringIO()
         printed.reconfigure = lambda **options: None
         printed.isatty = lambda: terminal
         with (
             mock.patch.object(cli, "make_catalog", lambda: self.catalog),
+            mock.patch.object(cli, "Queue", self.queue),
             mock.patch.object(cli, "package_lists", lambda: lists),
             mock.patch.object(cli, "distro", lambda: distro),
             mock.patch.object(cli.os, "getuid", lambda: uid),
@@ -469,7 +421,7 @@ class CommandLine(FakeMain):
         for names, line in (
             (["fd"], r"installed +some\.txt"),
             (["gh"], r"missing +some\.txt"),
-            (["fd", "gh"], r"partially +some\.txt \(missing: gh\)"),
+            (["fd", "gh"], r"partially installed +some\.txt \(missing: gh\)"),
         ):
             with self.subTest(names):
                 self.main("list", lists={"some.txt": names})
@@ -483,7 +435,7 @@ class CommandLine(FakeMain):
         self.assertRegex(self.printed, r"^installed +fd\nmissing +gh\n$")
         # A package list counts all of its packages, even if some are not leaves.
         self.main("list", leaves=["gh"], lists={"some.txt": ["fd", "gh"]})
-        self.assertRegex(self.printed, r"^partially +some\.txt \(missing: gh\)\n$")
+        self.assertRegex(self.printed, r"^partially installed +some\.txt \(missing: gh\)\n$")
         self.assertTrue(self.main("list", "nope"))
 
     def test_status_is_another_name_for_list(self):
@@ -496,70 +448,59 @@ class CommandLine(FakeMain):
         self.assertEqual(self.calls, [])  # not even sudo
 
     def test_list_shows_what_is_half_installed(self):
-        self.main("list", leaves=["dotfiles"], formulae={"dotfiles": self.formula(False, removable=True)})
-        self.assertRegex(self.printed, r"^partially +dotfiles\n$")
-        self.main("list", lists={"some.txt": ["fd", "make"]}, formulae={"make": self.formula(False, removable=True)})
-        self.assertRegex(self.printed, r"(?m)^partially +some\.txt \(missing: make\)$")
+        self.main("list", leaves=["dotfiles"], formulae={"dotfiles": self.formula(False, partially=True)})
+        self.assertRegex(self.printed, r"^partially installed +dotfiles\n$")
+        self.main("list", lists={"some.txt": ["fd", "make"]}, formulae={"make": self.formula(False, partially=True)})
+        self.assertRegex(self.printed, r"(?m)^partially installed +some\.txt \(missing: make\)$")
 
-    def test_list_shows_as_missing_what_cannot_run(self):
-        mise = self.formula(False)
-        node = self.formula(True, mise)
-        self.main("list", leaves=["npm"], formulae={"mise": mise, "node": node, "npm": self.formula(True, node)})
-        self.assertRegex(self.printed, r"^missing +npm\n$")
-        # What is half installed is there.
-        mise.removable.return_value = True
-        self.main("list", leaves=["npm"], formulae={"mise": mise, "node": node, "npm": self.formula(True, node)})
-        self.assertRegex(self.printed, r"^installed +npm\n$")
+    def test_list_shows_what_lacks_something_it_runs_on(self):
+        for partially in (False, True):  # what is half installed is not there either
+            with self.subTest(partially):
+                mise = self.formula(False, partially=partially)
+                node = self.formula(True, mise)
+                stubs = {"mise": mise, "node": node, "npm": self.formula(True, node)}
+                self.main("list", leaves=["node", "npm"], formulae=stubs)
+                self.assertRegex(self.printed, r"^missing dependencies node\nmissing dependencies npm\n$")
 
     def test_list_has_colors_only_in_a_terminal(self):
         self.main("list", terminal=True)
         self.assertRegex(self.printed, r"(?m)^\x1b\[32minstalled *\x1b\[0m fd$")
         self.assertRegex(self.printed, r"(?m)^\x1b\[31mmissing *\x1b\[0m gh$")
         self.main("list", terminal=True, lists={"some.txt": ["fd", "gh"]})
-        self.assertRegex(self.printed, r"(?m)^\x1b\[33mpartially *\x1b\[0m some")
+        self.assertRegex(self.printed, r"(?m)^\x1b\[33mpartially installed *\x1b\[0m some")
         for options in ({"terminal": False}, {"terminal": True, "environment": {"NO_COLOR": "1"}}):
             self.main("list", **options)
             self.assertNotIn("\x1b", self.printed)
 
     def test_install(self):
         self.assertEqual(self.main("install", "gh"), 0)
-        self.catalog.install.assert_called_once_with(["gh"])
+        self.queue.build.assert_called_once_with(self.catalog, ["gh"])
+        self.queue.build.return_value.optimize.return_value.run.assert_called_once_with()
 
     def test_install_everything(self):
         self.main("install")
-        self.catalog.install.assert_called_once_with(["fd", "gh"])
-
-    def test_remove(self):
-        self.assertEqual(self.main("remove", "fd"), 0)
-        self.catalog.uninstall.assert_called_once_with(["fd"])
-        self.catalog.install.assert_not_called()
-
-    def test_remove_needs_names(self):
-        self.assertTrue(self.main("remove"))
-        self.catalog.uninstall.assert_not_called()
+        self.queue.build.assert_called_once_with(self.catalog, ["fd", "gh"])
 
     def test_help(self):
         for arguments in (["help"], [], ["--help"]):
             with self.subTest(arguments):
                 self.assertFalse(self.main(*arguments, distro="ubuntu"))
-                for command in ("list", "install", "remove", "sync-flatpaks", "help"):
+                for command in ("list", "install", "sync-flatpaks", "help"):
                     self.assertRegex(self.printed, rf"(?m)^ +{command}\b")
                 self.assertEqual(self.calls, [])
-                self.catalog.install.assert_not_called()
+                self.queue.build.assert_not_called()
 
     def test_refusals(self):
         self.broken = ["^sudo -v"]
         for arguments, options, reason in (
             (["install", "nope"], {}, "nope"),
-            (["remove", "nope"], {}, "nope"),
             (["install"], {"distro": "ubuntu"}, "ubuntu"),
             (["install"], {"uid": 0}, "root"),
             (["install"], {}, "sudo"),
         ):
             with self.subTest(reason):
                 self.assertIn(reason, self.main(*arguments, **options))
-                self.catalog.install.assert_not_called()
-                self.catalog.uninstall.assert_not_called()
+                self.queue.build.assert_not_called()
 
 
 class SyncFlatpaks(FakeMain):
@@ -575,7 +516,7 @@ class SyncFlatpaks(FakeMain):
         self.flathub = {"app.zen": "Zen", "org.papers": "Papers", "com.frog": "Frog"}
         self.terminal = True
 
-    def run_command(self, *command, **options):
+    def run_command(self, *command: str, **options: object) -> bool:
         worked = super().run_command(*command, **options)
         if command[:2] == ("flatpak", "info"):
             return command[2] in self.machine
@@ -585,7 +526,7 @@ class SyncFlatpaks(FakeMain):
             del self.machine[command[5]]
         return worked
 
-    def command_output(self, *command):
+    def command_output(self, *command: str) -> str:
         super().command_output(*command)
         if command[:2] == ("flatpak", "list"):
             return "".join(f"{app}\t{origin}\n" for app, origin in self.machine.items())
@@ -593,11 +534,11 @@ class SyncFlatpaks(FakeMain):
             return "".join(f"{app}\t{name}\n" for app, name in self.flathub.items())
         return "flathub\n" if command[:2] == ("flatpak", "remotes") else ""
 
-    def sync(self, *answers):
+    def sync(self, *answers: str | None) -> int | str | None:
         """Gives these answers, one for each question. None closes the input."""
         remaining = iter(answers)
 
-        def answer(question=""):
+        def answer(question: str = "") -> str:
             given = next(remaining, "too many questions")
             print(question, given)
             if given is None:

@@ -11,7 +11,7 @@ from ..formula import Formula
 FISH = Path("/usr/bin/fish")
 
 
-def current():
+def current() -> str:
     return pwd.getpwuid(os.getuid()).pw_shell
 
 
@@ -19,16 +19,10 @@ class LoginShell(Formula):
     name = "login-shell"
     runtime_dependencies = (DnfPackage("fish"),)
 
-    def installed(self):
+    def installed(self) -> bool:
         return current().endswith("/fish")
 
-    def install(self):
+    def install(self) -> None:
         if not FISH.exists():
             raise Failed(f"{FISH} does not exist")
-        self.change(FISH)
-
-    def uninstall(self):
-        self.change("/bin/bash")
-
-    def change(self, shell):
-        sh.run("sudo", "usermod", "-s", str(shell), pwd.getpwuid(os.getuid()).pw_name)
+        sh.run("sudo", "usermod", "-s", str(FISH), pwd.getpwuid(os.getuid()).pw_name)

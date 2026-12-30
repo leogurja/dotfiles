@@ -1,4 +1,3 @@
-import shutil
 from pathlib import Path
 
 from utils import sh
@@ -15,13 +14,9 @@ class Pnpm(Formula):
     name = "pnpm"
     install_dependencies = (DnfPackage("curl"),)
 
-    def installed(self):
+    def installed(self) -> bool:
         return (HOME / "bin/pnpm").exists()
 
-    def install(self):
+    def install(self) -> None:
         # The dotfiles already add it to PATH, so keep it from editing them.
         sh.run_script("https://get.pnpm.io/install.sh", PNPM_HOME=HOME, PNPM_NO_MODIFY_PATH=1)
-
-    def uninstall(self):
-        """Also removes the global packages, which only work with it."""
-        shutil.rmtree(HOME)

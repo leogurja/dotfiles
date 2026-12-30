@@ -1,6 +1,5 @@
 from utils import sh
 
-from ..failed import Failed
 from ..formula import Formula
 
 
@@ -9,17 +8,13 @@ class UnwantedPackages(Formula):
 
     name = "unwanted-packages"
 
-    def __init__(self, patterns):
+    def __init__(self, patterns: list[str]) -> None:
         self.patterns = patterns
 
-    def installed(self):
+    def installed(self) -> bool:
         # Without patterns, rpm would list every package.
         return not self.patterns or sh.output("rpm", "-qa", *self.patterns) == ""
 
-    def install(self):
+    def install(self) -> None:
         sh.run("sudo", "dnf", "remove", "-y", *self.patterns)
         sh.run("sudo", "dnf", "autoremove", "-y")
-
-    def uninstall(self):
-        # The patterns match more than what was removed, such as every libreoffice-* package.
-        raise Failed("not implemented")

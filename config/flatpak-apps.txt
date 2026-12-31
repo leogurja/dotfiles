@@ -1,6 +1,4 @@
-app.zen_browser.zen
 be.alexandervanhee.gradia
-br.gov.fazenda.receita.irpf2026
 com.belmoussaoui.Obfuscate
 com.discordapp.Discord
 com.github.finefindus.eyedropper

@@ -15,4 +15,3 @@ ripgrep
 starship
 steam
 steam-devices
-topgrade

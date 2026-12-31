@@ -20,3 +20,6 @@ class Pnpm(Formula):
     def install(self) -> None:
         # The dotfiles already add it to PATH, so keep it from editing them.
         sh.run_script("https://get.pnpm.io/install.sh", PNPM_HOME=HOME, PNPM_NO_MODIFY_PATH=1)
+
+    def upgrade(self, cleanup: bool) -> None:
+        sh.run("pnpm", "self-update")

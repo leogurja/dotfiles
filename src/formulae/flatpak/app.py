@@ -7,6 +7,8 @@ from .flathub import Flathub
 
 
 class FlatpakApp(BatchFormula):
+    """An app that is only installed. The upgrade of Flatpak upgrades it."""
+
     runtime_dependencies = (Flathub(),)
     batch = "flatpaks"
 

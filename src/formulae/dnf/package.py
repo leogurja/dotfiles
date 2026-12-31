@@ -10,11 +10,12 @@ from .rpm_fusion import RpmFusion
 REPOSITORIES = {
     "starship": (Copr("atim/starship"),),
     "steam": (RpmFusion(),),
-    "topgrade": (Copr("lilay/topgrade"),),
 }
 
 
 class DnfPackage(BatchFormula):
+    """A package that is only installed. The upgrade of dnf upgrades it."""
+
     batch = "dnf packages"
 
     def __init__(self, name: str) -> None:

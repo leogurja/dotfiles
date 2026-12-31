@@ -39,7 +39,9 @@ class FakeCommands(unittest.TestCase):
         self.calls = []
         self.broken = []  # patterns of commands that fail
         self.outputs = {}  # pattern: what the command prints
-        for name, fake in (("run", self.run_or_fail), ("ok", self.run_command), ("output", self.command_output)):
+        self.codes = {}  # pattern: the exit code of the command
+        fakes = {"run": self.run_or_fail, "ok": self.run_command, "output": self.command_output}
+        for name, fake in ({**fakes, "exit_code": self.command_code}).items():
             patch = mock.patch.object(sh, name, fake)
             patch.start()
             self.addCleanup(patch.stop)
@@ -59,6 +61,11 @@ class FakeCommands(unittest.TestCase):
         line = " ".join(map(str, command))
         self.calls.append(line)
         return next((text for pattern, text in self.outputs.items() if re.search(pattern, line)), "")
+
+    def command_code(self, *command: str, **options: object) -> int:
+        line = " ".join(map(str, command))
+        self.calls.append(line)
+        return next((code for pattern, code in self.codes.items() if re.search(pattern, line)), 0)
 
     def ran(self, pattern: str) -> list[str]:
         return [call for call in self.calls if re.search(pattern, call)]
@@ -321,7 +328,6 @@ class RealCatalog(unittest.TestCase):
     def test_dependencies(self):
         for formula, kind, then in (
             (DnfPackage("starship"), "runtime", "atim/starship"),
-            (DnfPackage("topgrade"), "runtime", "lilay/topgrade"),
             (DnfPackage("steam"), "runtime", "rpm-fusion"),
             (MiseTool("node"), "runtime", "mise"),
             (mise.Mise(), "install", "curl"),
@@ -362,8 +368,10 @@ class RealCatalog(unittest.TestCase):
 
 
 class FakeMain(FakeCommands):
+    names = ("fd", "gh")  # of the formulae in the catalog
+
     def formula(self, installed: bool, *runtime: mock.Mock, partially: bool = False) -> mock.Mock:
-        formula = mock.Mock(runtime_dependencies=runtime)
+        formula = mock.Mock(runtime_dependencies=runtime, upgrade=None)
         formula.configure_mock(**{"installed.return_value": installed, "partially_installed.return_value": partially})
         return formula
 
@@ -384,7 +392,7 @@ class FakeMain(FakeCommands):
         for name, formula in real.formulae.items():
             formula.name = name
         self.catalog = mock.Mock(wraps=real)
-        self.catalog.names.return_value = ["fd", "gh"]
+        self.catalog.names.return_value = list(self.names)
         self.catalog.leaves.return_value = leaves
         self.queue = mock.Mock()
         self.queue.build.return_value.optimize.return_value.run.return_value = {}
@@ -485,7 +493,7 @@ class CommandLine(FakeMain):
         for arguments in (["help"], [], ["--help"]):
             with self.subTest(arguments):
                 self.assertFalse(self.main(*arguments, distro="ubuntu"))
-                for command in ("list", "install", "sync-flatpaks", "help"):
+                for command in ("list", "install", "upgrade", "sync-flatpaks", "help"):
                     self.assertRegex(self.printed, rf"(?m)^ +{command}\b")
                 self.assertEqual(self.calls, [])
                 self.queue.build.assert_not_called()
@@ -603,6 +611,12 @@ class SyncFlatpaks(FakeMain):
         self.sync("r", "d", "n")
         self.assertRegex(self.printed, r"(?m)^Remove from this machine: Frog \(com\.frog\)$")
         self.assertRegex(self.printed, r"(?m)^Drop from the list: Zen \(app\.zen\)$")
+
+    def test_an_app_that_is_a_formula_of_its_own_is_not_a_difference(self):
+        # It is not in the package list, which has only the apps that are only installed.
+        self.names = ("fd", "com.frog")
+        self.assertEqual(self.sync("s"), 0)
+        self.assertNotIn("com.frog", self.printed)
 
     def test_no_differences(self):
         self.machine = {"org.papers": "flathub", "app.zen": "flathub"}

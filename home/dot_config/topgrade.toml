@@ -1,3 +1,0 @@
-[misc]
-cleanup = true
-disable = ["chezmoi", "node", "pnpm", "git_repos", "github_cli_skills"]

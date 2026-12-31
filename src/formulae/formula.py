@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from typing import Self
 
 
@@ -7,9 +8,14 @@ class Formula(ABC):
 
     install() fails by raising, and nothing is checked afterwards. A command
     that fails already raises, see utils.sh. Raise Failed to give a better reason.
+
+    A formula that has a newer version to get also has upgrade(cleanup), which
+    fails in the same way. It returns what is left for the user to do, if
+    anything, and with cleanup also removes what it leaves unused. See upgrades.
     """
 
     name: str
+    upgrade: "Callable[[bool], str | None] | None" = None
     # Needed only to install it.
     install_dependencies: "tuple[Formula, ...]" = ()
     # Needed for it to work: without them it is installed again, after them.

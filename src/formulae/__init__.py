@@ -1,4 +1,4 @@
-"""Everything that can be installed. Most packages are in the lists in config/.
+"""Everything that can be installed. The packages and apps that are only installed are in the lists in config/.
 
 The dependencies of these formulae are part of the catalog without being listed.
 """
@@ -7,10 +7,12 @@ from pathlib import Path
 
 from .catalog import Catalog
 from .dnf.config import DnfConfig
+from .dnf.fwupd import Fwupd
 from .dnf.package import DnfPackage
 from .dnf.unwanted_packages import UnwantedPackages
 from .flatpak.app import FlatpakApp
 from .flatpak.flathub import Flathub
+from .flatpak.gear_lever import GearLever
 from .system.trackpad_pirata import TrackpadPirata
 from .tools.claude_code import ClaudeCode
 from .tools.mise_tool import MiseTool
@@ -39,6 +41,7 @@ def make_catalog() -> Catalog:
             DnfConfig(),
             GithubLogin(),  # right after the dnf packages, because it needs you at the keyboard
             *[DnfPackage(name) for name in lists["fedora-install.txt"]],
+            Fwupd(),
             MiseTool("node"),
             MiseTool("witr"),
             Pnpm(),
@@ -49,6 +52,7 @@ def make_catalog() -> Catalog:
             TrackpadPirata(),
             Flathub(),
             *[FlatpakApp(name) for name in lists["flatpak-install.txt"]],
+            GearLever(),
             UnwantedPackages(read_list("fedora-remove.txt")),
         ]
     )

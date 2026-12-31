@@ -1,18 +1,14 @@
-from pathlib import Path
-
 from utils import sh
 
 from ..formula import Formula
-from .mise import Mise
-
-
-def mise(*arguments: str) -> tuple[str, ...]:
-    # From the home directory, because mise stops in a project whose mise.toml is not trusted.
-    return ("mise", "--cd", str(Path.home()), *arguments)
+from .mise import Mise, mise
 
 
 class MiseTool(Formula):
-    """The latest version of a tool. ~/.config/mise/config.toml, one of the dotfiles, makes it the default."""
+    """The latest version of a tool. ~/.config/mise/config.toml, one of the dotfiles, makes it the default.
+
+    The upgrade of mise upgrades it.
+    """
 
     runtime_dependencies = (Mise(),)
 

@@ -23,7 +23,6 @@ io.github.shonebinu.Defuse
 io.github.wartybix.Constrict
 io.gitlab.adhami3310.Converter
 io.gitlab.theevilskeleton.Upscaler
-it.mijorus.gearlever
 it.mijorus.smile
 net.codelogistics.webapps
 net.davidotek.pupgui2

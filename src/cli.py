@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import sync_flatpaks
+import upgrades
 from formulae import make_catalog, package_lists
 from formulae.catalog import Catalog
 from formulae.queue import Queue
@@ -39,7 +40,7 @@ def ask_for_sudo() -> None:
     threading.Thread(target=keep_alive, daemon=True).start()
 
 
-def make_parser() -> argparse.ArgumentParser:
+def make_parser(upgrade_names: list[str]) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dots", description="Sets up a Fedora machine.")
     commands = parser.add_subparsers(dest="command", metavar="command")
     show = commands.add_parser(
@@ -48,6 +49,9 @@ def make_parser() -> argparse.ArgumentParser:
     show.add_argument("what", nargs="?", choices=["all"], help="show the dependencies too")
     install = commands.add_parser("install", help="install formulae and what they depend on (default: everything)")
     install.add_argument("names", nargs="*", metavar="formula")
+    upgrade = commands.add_parser("upgrade", help="bring what is installed to its newest version (default: everything)")
+    upgrade.add_argument("names", nargs="*", metavar="upgrade", help=f"one of: {', '.join(upgrade_names)}")
+    upgrade.add_argument("--no-cleanup", action="store_true", help="keep what the upgrades leave unused")
     commands.add_parser(
         "sync-flatpaks", help="ask what to do with the apps that are only in the package list or only here"
     )
@@ -74,19 +78,25 @@ def show_list(catalog: Catalog, shown: list[str]) -> None:
         print(f"\033[{COLORS[status]}m{word}\033[0m {line}{details}" if colored else f"{word} {line}{details}")
 
 
-def report(problems: dict[str, str], success: str) -> int:
-    """Shows how it ended and returns the exit code."""
+def report(problems: dict[str, str], success: str, left: dict[str, str] = {}) -> int:
+    """Shows how it ended, with what is left for the user to do, and returns the exit code."""
     if problems:
         print("\nFinished, but with problems:")
         for name, reason in problems.items():
             print(f"  - {name}: {reason}")
-        return 1
-    print(f"\n{success}")
-    return 0
+    else:
+        print(f"\n{success}")
+    if left:
+        print("\nLeft for you:")
+        for name, what in left.items():
+            print(f"  - {name}: {what}")
+    return 1 if problems else 0
 
 
 def main(arguments: list[str]) -> int:
-    parser = make_parser()
+    catalog = make_catalog()
+    upgrade_names = upgrades.names(catalog)
+    parser = make_parser(upgrade_names)
     options = parser.parse_args(arguments)
     if options.command in (None, "help"):
         parser.print_help()
@@ -96,7 +106,6 @@ def main(arguments: list[str]) -> int:
     if os.getuid() == 0:
         sys.exit("error: run it as your user, not as root")
 
-    catalog = make_catalog()
     # Keep our lines in order with those of the commands, even in a log file.
     sys.stdout.reconfigure(line_buffering=True)
     # The shell configuration that does this may not be there yet.
@@ -108,8 +117,15 @@ def main(arguments: list[str]) -> int:
             show_list(catalog, catalog.names() if options.what == "all" else catalog.leaves())
             return 0
         if options.command == "sync-flatpaks":
-            problems = sync_flatpaks.sync(ask_for_sudo)
+            problems = sync_flatpaks.sync(ask_for_sudo, catalog.names())
             return 0 if problems is None else report(problems, "All done.")
+        if options.command == "upgrade":
+            unknown = set(options.names) - set(upgrade_names)
+            if unknown:
+                known = ", ".join(upgrade_names)
+                sys.exit(f"error: unknown upgrade {', '.join(sorted(unknown))}, choose from: {known}")
+            problems, left = upgrades.run(catalog, options.names, not options.no_cleanup, ask_for_sudo)
+            return report(problems, "All done.", left)
         unknown = set(options.names) - set(catalog.names())
         if unknown:
             sys.exit(f"error: unknown formula {', '.join(sorted(unknown))}, see: {parser.prog} list")

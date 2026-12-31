@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs install.sh from scratch in a container, with short package lists.
+"""Runs install.sh from scratch in a container, with short package lists, then an upgrade.
 
     ./src/test/container.py     (needs podman, takes several minutes)
 
@@ -19,8 +19,10 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 HEAVY = {"distrobox", "gamescope", "podman-compose", "python3-devel", "steam", "steam-devices"}
+HEAVY_FORMULAE = ("GearLever(),",)  # in the catalog, without being in a list
+EXPECTED_OF_UPGRADE = {"fwupd"}  # its daemon does not start in a container
 IMAGE = "registry.fedoraproject.org/fedora:44"
-TOOLS = "node npx pnpm claude fish cloc fd gh mise rg starship topgrade chezmoi witr".split()
+TOOLS = "node npx pnpm claude fish cloc fd gh mise rg starship chezmoi witr".split()
 THEMES = {"org.gtk.Gtk3theme.Breeze", "org.gtk.Gtk3theme.Adwaita-dark"}  # tiny flatpaks that need no runtime
 EXPECTED = {"github-login"}  # it cannot work in a container
 
@@ -78,6 +80,11 @@ def copy_repo(target: Path) -> None:
     packages = target / "config/fedora-install.txt"
     packages.write_text("\n".join(name for name in packages.read_text().split() if name not in HEAVY))
     (target / "config/flatpak-install.txt").write_text("".join(f"{theme}\n" for theme in sorted(THEMES)))
+    catalog = target / "src/formulae/__init__.py"
+    for formula in HEAVY_FORMULAE:
+        if formula not in catalog.read_text():
+            sys.exit(f"{formula} is not in the catalog to be left out")
+        catalog.write_text(catalog.read_text().replace(formula, ""))
     git = ["git", "-C", target, "-c", "user.name=test", "-c", "user.email=test@localhost"]
     subprocess.run([*git, "init", "-q", "-b", "master"], check=True)
     subprocess.run([*git, "add", "-A"], check=True)
@@ -93,8 +100,6 @@ def test():
     check_command("node and gh work in an interactive bash", "bash", "-ic", "node --version && gh --version")
     check_command("node works in an interactive fish", "fish", "-ic", "node --version")
     check_command("dots runs the command line", "fish", "-lc", "dots list")
-    topgrade = as_user("fish", "-lc", "topgrade --dry-run --no-ask-retry -y --only mise", input="").stdout
-    check("topgrade updates mise", re.search("mise self-update.*mise upgrade", topgrade, re.S), topgrade)
     check_command("replaces the distro's .bashrc", "cmp", "dotfiles/home/dot_bashrc", ".bashrc")
     check_command("applies every dotfile", "fish", "-lc", "chezmoi verify")
     skills = json.loads((ROOT / "home/dot_agents/dot_skill-lock.json").read_text())["skills"]
@@ -110,11 +115,11 @@ def test():
     check("installs the flatpaks at once", THEMES in installs, str(installs))
 
     as_user("bash", "-c", "echo '# local edit' >>.bashrc")
-    as_user("bash", "-c", "echo '# new version' >>.local/share/chezmoi/home/dot_config/topgrade.toml")
+    as_user("bash", "-c", "echo '# new version' >>.local/share/chezmoi/home/dot_config/starship.toml")
     text, problems = install("2.log")
     check("only reports the local edit", problems == {"dotfiles"}, str(problems))
     check_command("keeps it", "grep", "-qx", "# local edit", ".bashrc")
-    check_command("still applies the other dotfiles", "grep", "-qx", "# new version", ".config/topgrade.toml")
+    check_command("still applies the other dotfiles", "grep", "-qx", "# new version", ".config/starship.toml")
     installs = re.findall(r"^==> Installing (.+)$", text, re.M)
     check("installs nothing again", {"dotfiles"} <= set(installs) <= {"dotfiles", *EXPECTED}, str(installs))
     listed = as_user("fish", "-lc", "dots list all").stdout
@@ -122,6 +127,20 @@ def test():
     others = {name: status for status, name in found if status != "installed"}
     expected = {"dotfiles": "partially installed", "github-login": "missing"}
     check("lists only those as not installed", len(found) > 10 and others == expected, listed)
+
+    result = as_user("fish", "-lc", "dots upgrade", input="")
+    text = result.stdout + result.stderr
+    (logs / "upgrade.log").write_text(text)
+    print(f"log in {logs / 'upgrade.log'}", flush=True)
+    check("the upgrade finishes", re.search(r"^(Finished|All done)", text, re.M), text)
+    problems = set(re.findall(r"^  - (.*?): ", text, re.M)) - EXPECTED_OF_UPGRADE
+    check("the upgrade has no unexpected problem", not problems, str(problems))
+    upgraded = re.findall(r"^==> Upgrading (.+)$", text, re.M)
+    expected = ["dnf", "flatpak", "fwupd", "mise", "pnpm", "claude-code", "agent-skills"]
+    check("upgrades what is installed, and goes on after a failure", upgraded == expected, str(upgraded))
+    changed = as_user("git", "-C", ".local/share/chezmoi", "status", "--porcelain").stdout.splitlines()
+    # The lock file of the skills is committed if it changes, and nothing else is.
+    check("leaves the other changes of the repo alone", changed == [" M home/dot_config/starship.toml"], str(changed))
 
 
 containerfile = f"""

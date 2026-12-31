@@ -12,6 +12,28 @@ class CommandFailed(Exception):
         super().__init__("failed, see the output above")
 
 
+def exit_code(
+    *command: str,
+    input: str | None = None,
+    stdin: int | IO[str] = subprocess.DEVNULL,
+    quiet: bool = False,
+) -> int:
+    """Runs a command, showing its output unless quiet, and returns its exit code, 127 if it is not there."""
+    if input is not None:
+        stdin = subprocess.PIPE
+    try:
+        process = subprocess.Popen(command, stdin=stdin, stdout=subprocess.DEVNULL if quiet else None, text=True)
+    except FileNotFoundError:
+        print(f"{command[0]}: command not found")
+        return 127
+    try:
+        process.communicate(input)
+    except KeyboardInterrupt:
+        process.wait()  # let it clean up; dnf needs that
+        raise
+    return process.returncode
+
+
 def run(
     *command: str,
     input: str | None = None,
@@ -23,20 +45,7 @@ def run(
 
     Raises CommandFailed if it fails. Without check, returns whether it succeeded.
     """
-    if input is not None:
-        stdin = subprocess.PIPE
-    try:
-        process = subprocess.Popen(command, stdin=stdin, stdout=subprocess.DEVNULL if quiet else None, text=True)
-    except FileNotFoundError:
-        print(f"{command[0]}: command not found")
-        succeeded = False
-    else:
-        try:
-            process.communicate(input)
-        except KeyboardInterrupt:
-            process.wait()  # let it clean up; dnf needs that
-            raise
-        succeeded = process.returncode == 0
+    succeeded = exit_code(*command, input=input, stdin=stdin, quiet=quiet) == 0
     if check and not succeeded:
         raise CommandFailed
     return succeeded

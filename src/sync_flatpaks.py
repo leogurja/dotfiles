@@ -1,7 +1,7 @@
 """Settles, app by app, the differences between the package list of Flatpaks and this machine."""
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from formulae import CONFIG
 from formulae.catalog import Catalog
@@ -21,13 +21,17 @@ SUMMARY = {
 }
 
 
-def sync(ask_for_sudo: Callable[[], None]) -> dict[str, str] | None:
-    """Asks everything, then makes the changes and returns the problems, or None if there was nothing to do."""
+def sync(ask_for_sudo: Callable[[], None], formulae: Collection[str]) -> dict[str, str] | None:
+    """Asks everything, then makes the changes and returns the problems, or None if there was nothing to do.
+
+    An app with the name of one of these formulae is one of the catalog, even if it is not in the package list.
+    """
     if not sys.stdin.isatty():
         sys.exit("error: sync-flatpaks asks questions, so it needs a terminal")
     listed = LIST.read_text().split()
     installed = table("list", "--app", "--columns=application,origin")
-    extra = [app for app, origin in installed.items() if origin == "flathub" and app not in listed]
+    known = {*listed, *formulae}
+    extra = [app for app, origin in installed.items() if origin == "flathub" and app not in known]
     missing = [app for app in listed if not FlatpakApp(app).installed()]
     if not extra and not missing:
         print("The package list and this machine agree.")

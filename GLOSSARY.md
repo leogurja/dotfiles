@@ -14,7 +14,7 @@ Every **formula** that a machine can have, in the order to install them. What a 
 What the machine has of a **formula**: installed, partially installed, missing, or missing dependencies when it is there but something that it runs on is not installed. Only what is installed is left out of a **queue**.
 
 **Package list**:
-The names of the packages or apps that every machine should have and that are only installed, one kind per file. It is not a menu to choose from: what a machine lacks is missing.
+The packages or apps that every machine should have and that are only installed, one kind per file, each by what its package manager calls it. It is not a menu to choose from: what a machine lacks is missing.
 _Avoid_: list alone, which is also a command
 
 **Queue**:

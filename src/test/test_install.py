@@ -29,7 +29,7 @@ class Fake(Formula):
 cli.ask_for_sudo = lambda: None
 cli.distro = lambda: "fedora"
 cli.os.getuid = lambda: 1000
-cli.package_lists = lambda: {{}}
+cli.package_lists.CONFIG = cli.Path('/missing')
 """
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(SRC))

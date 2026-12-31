@@ -10,4 +10,4 @@ class GearLever(FlatpakApp):
 
     def upgrade(self, cleanup: bool) -> None:
         """The AppImages that it manages."""
-        sh.run("flatpak", "run", self.name, "--update", "--all", "--yes")
+        sh.run("flatpak", "run", self.package_name, "--update", "--all", "--yes")

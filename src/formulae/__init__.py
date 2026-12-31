@@ -1,18 +1,14 @@
-"""Everything that can be installed. The packages and apps that are only installed are in the lists in config/.
+"""Everything that can be installed. The packages and apps that are only installed are in the package lists.
 
 The dependencies of these formulae are part of the catalog without being listed.
 """
 
-from pathlib import Path
-
+from . import package_lists
 from .brew.claude_code import ClaudeCode
-from .brew.package import BrewPackage
 from .catalog import Catalog
 from .dnf.config import DnfConfig
 from .dnf.fwupd import Fwupd
-from .dnf.package import DnfPackage
 from .dnf.unwanted_packages import UnwantedPackages
-from .flatpak.app import FlatpakApp
 from .flatpak.flathub import Flathub
 from .flatpak.gear_lever import GearLever
 from .system.trackpad_pirata import TrackpadPirata
@@ -22,36 +18,24 @@ from .user.dotfiles import Dotfiles
 from .user.github_login import GithubLogin
 from .user.login_shell import LoginShell
 
-CONFIG = Path(__file__).resolve().parents[2] / "config"
-
-
-def read_list(name: str) -> list[str]:
-    return (CONFIG / name).read_text().split()
-
-
-def package_lists() -> dict[str, list[str]]:
-    """Returns the names of the formulae that come from each list."""
-    return {name: read_list(name) for name in ("fedora-install.txt", "brew-install.txt", "flatpak-install.txt")}
-
 
 def make_catalog() -> Catalog:
-    lists = package_lists()
     return Catalog(
         [
             DnfConfig(),
             GithubLogin(),  # right after the dnf packages, because it needs you at the keyboard
-            *[DnfPackage(name) for name in lists["fedora-install.txt"]],
+            *package_lists.formulae(package_lists.DNF),
             Fwupd(),
             MiseTool("node"),
             ClaudeCode(),
-            *[BrewPackage(name) for name in lists["brew-install.txt"]],
+            *package_lists.formulae(package_lists.BREW),
             Dotfiles(),
             AgentSkills(),
             LoginShell(),
             TrackpadPirata(),
             Flathub(),
-            *[FlatpakApp(name) for name in lists["flatpak-install.txt"]],
+            *package_lists.formulae(package_lists.FLATPAK),
             GearLever(),
-            UnwantedPackages(read_list("fedora-remove.txt")),
+            UnwantedPackages(package_lists.read(package_lists.UNWANTED)),
         ]
     )

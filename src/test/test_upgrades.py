@@ -29,7 +29,7 @@ from formulae.flatpak.gear_lever import GearLever  # noqa: E402
 from formulae.formula import Formula  # noqa: E402
 from formulae.tools.mise_tool import MiseTool  # noqa: E402
 from formulae.user import agent_skills  # noqa: E402
-from test_formulae import FakeCommands, FakeMain  # noqa: E402
+from test_formulae import FakeCommands, FakeLists, FakeMain, write_lists  # noqa: E402
 from utils import sh  # noqa: E402
 
 MISE = f"mise --cd {Path.home()}"
@@ -241,7 +241,7 @@ class Thing(Formula):
     def install(self) -> None: ...
 
 
-class Every(unittest.TestCase):
+class Every(FakeLists):
     def test_dnf_and_flatpak_then_the_formulae_in_the_order_of_the_catalog(self):
         mise, skills = Recorder(), Recorder()
         catalog = Catalog([Thing("fish"), Thing("mise", upgrade=mise), Thing("agent-skills", upgrade=skills)])
@@ -257,24 +257,19 @@ class Every(unittest.TestCase):
         self.assertEqual(upgrades.names(catalog), ["dnf", "flatpak", "mise", "agent-skills"])
 
     def catalog(self, packages: list[str], brew: list[str], apps: list[str]) -> Catalog:
-        lists = {"fedora-install.txt": packages, "brew-install.txt": brew, "flatpak-install.txt": apps}
-        with mock.patch.object(formulae, "package_lists", lambda: lists):
-            return formulae.make_catalog()
+        write_lists(self.config, {"dnf-packages.txt": packages, "brew-packages.txt": brew, "flatpak-apps.txt": apps})
+        return formulae.make_catalog()
 
     def test_the_real_catalog(self):
         """Does not depend on the packages in the lists, so that editing them breaks no test."""
         names = ["dnf", "flatpak", "fwupd", "brew", "mise", "claude-code", "agent-skills", GEAR_LEVER]
-        for lists in (([], [], []), (["fish"], ["codex"], ["a.b"])):  # what is only installed adds no upgrade
+        # What is only installed adds no upgrade, and neither does a name that a class of its own has.
+        for lists in (([], [], []), (["fish", "fwupd"], ["codex", "mise"], ["a.b", GEAR_LEVER])):
             catalog = self.catalog(*lists)
             self.assertEqual(upgrades.names(catalog), names)
             for upgrade in upgrades.every(catalog):
                 with self.subTest(upgrade.name):
                     self.assertTrue(upgrade.needs is None or upgrade.needs in catalog.names())
-
-    def test_the_formulae_of_their_own_are_not_in_the_package_lists(self):
-        # Twice in the catalog, they would be two different formulae with one name.
-        listed = {name for names in formulae.package_lists().values() for name in names}
-        self.assertFalse(listed & {"fwupd", "mise", "claude-code", GEAR_LEVER})
 
 
 class Run(unittest.TestCase):

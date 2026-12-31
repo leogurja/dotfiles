@@ -77,9 +77,9 @@ def copy_repo(target: Path) -> None:
         if (ROOT / file).exists():
             (target / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / file, target / file, follow_symlinks=False)
-    packages = target / "config/fedora-install.txt"
+    packages = target / "config/dnf-packages.txt"
     packages.write_text("\n".join(name for name in packages.read_text().split() if name not in HEAVY))
-    (target / "config/flatpak-install.txt").write_text("".join(f"{theme}\n" for theme in sorted(THEMES)))
+    (target / "config/flatpak-apps.txt").write_text("".join(f"{theme}\n" for theme in sorted(THEMES)))
     catalog = target / "src/formulae/__init__.py"
     for formula in HEAVY_FORMULAE:
         if formula not in catalog.read_text():

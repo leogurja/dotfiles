@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import cli  # noqa: E402
 import formulae  # noqa: E402
+from formulae import package_lists  # noqa: E402
 import sync_flatpaks  # noqa: E402
 from utils import sh  # noqa: E402
 from formulae.catalog import Catalog  # noqa: E402
@@ -36,6 +37,27 @@ from formulae.user.dotfiles import Dotfiles  # noqa: E402
 from formulae.flatpak.flathub import Flathub  # noqa: E402
 from formulae.flatpak.app import FlatpakApp  # noqa: E402
 from formulae.dnf.unwanted_packages import UnwantedPackages  # noqa: E402
+
+
+def write_lists(directory: Path, lists: dict[str, list[str]]) -> None:
+    """Leaves in the directory only these files of names."""
+    for file in directory.iterdir():
+        file.unlink()
+    for file, names in lists.items():
+        (directory / file).write_text("".join(f"{name}\n" for name in names))
+
+
+class FakeLists(unittest.TestCase):
+    """With an empty directory in place of config/, where the package lists are."""
+
+    def setUp(self):
+        super().setUp()
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.config = Path(temporary.name)
+        patch = mock.patch.object(package_lists, "CONFIG", self.config)
+        patch.start()
+        self.addCleanup(patch.stop)
 
 
 class FakeCommands(unittest.TestCase):
@@ -252,6 +274,7 @@ class Formulae(FakeCommands):
                     self.assertFalse(formula.installed())
                     formula.install()
                     self.assertEqual(self.calls, [f"brew install {package}"])
+                    self.assertEqual(formula.package_name, package)
                     (Path(prefix) / version).mkdir(parents=True)
                     self.assertTrue(formula.installed())
 
@@ -396,7 +419,7 @@ class RealCatalog(unittest.TestCase):
 
     def test_the_package_lists_are_in_the_catalog(self):
         names = formulae.make_catalog().names()
-        for file, packages in formulae.package_lists().items():
+        for file, packages in package_lists.every().items():
             with self.subTest(file):
                 self.assertLessEqual(set(packages), set(names))
 
@@ -415,7 +438,43 @@ class RealCatalog(unittest.TestCase):
             self.assertLess(names.index("github-login"), names.index(later))
 
 
-class FakeMain(FakeCommands):
+class PackageLists(FakeLists):
+    def test_a_package_list_makes_formulae_of_its_kind(self):
+        write_lists(self.config, {"dnf-packages.txt": ["fish", "gh"], "flatpak-apps.txt": ["a.b"]})
+        self.assertEqual(package_lists.formulae(package_lists.DNF), [DnfPackage("fish"), DnfPackage("gh")])
+        self.assertEqual(package_lists.formulae(package_lists.FLATPAK), [FlatpakApp("a.b")])
+        # A file that is not there is a package list without names.
+        self.assertEqual(package_lists.formulae(package_lists.BREW), [])
+        every = {"dnf-packages.txt": ["fish", "gh"], "brew-packages.txt": [], "flatpak-apps.txt": ["a.b"]}
+        self.assertEqual(package_lists.every(), every)
+
+    def test_a_package_that_a_class_of_its_own_installs_is_as_if_it_were_not_in_the_file(self):
+        lists = {
+            "dnf-packages.txt": ["fish", "fwupd"],
+            # What is in a package list is the package, which is not always the name of the formula.
+            "brew-packages.txt": ["mise", "codex", "claude-code@latest"],
+            "flatpak-apps.txt": ["a.b", "it.mijorus.gearlever"],
+        }
+        write_lists(self.config, lists)
+        only = {"dnf-packages.txt": ["fish"], "brew-packages.txt": ["codex"], "flatpak-apps.txt": ["a.b"]}
+        self.assertEqual(package_lists.every(), only)
+        self.assertEqual(package_lists.read(package_lists.BREW), lists["brew-packages.txt"])  # the file keeps them
+        catalog = formulae.make_catalog()
+        for name, kind in (("fwupd", Fwupd), ("mise", mise.Mise), ("claude-code", claude_code.ClaudeCode)):
+            self.assertIsInstance(catalog[name], kind)
+        self.assertNotIn("claude-code@latest", catalog.names())
+
+    def test_the_unwanted_packages_are_not_a_package_list(self):
+        write_lists(self.config, {"unwanted-dnf-packages.txt": ["libreoffice*"]})
+        self.assertEqual(package_lists.read(package_lists.UNWANTED), ["libreoffice*"])
+        self.assertNotIn("unwanted-dnf-packages.txt", package_lists.every())
+
+    def test_a_package_list_is_written_in_order_and_without_repeats(self):
+        package_lists.write(package_lists.FLATPAK, ["org.b", "app.a", "org.b"])
+        self.assertEqual((self.config / "flatpak-apps.txt").read_text(), "app.a\norg.b\n")
+
+
+class FakeMain(FakeLists, FakeCommands):
     names = ("fd", "gh")  # of the formulae in the catalog
 
     def formula(self, installed: bool, *runtime: mock.Mock, partially: bool = False) -> mock.Mock:
@@ -428,13 +487,18 @@ class FakeMain(FakeCommands):
         *arguments: str,
         distro: str = "fedora",
         uid: int = 1000,
-        lists: dict[str, list[str]] = {},
+        lists: dict[str, list[str]] | None = {},
         leaves: Sequence[str] = ("fd", "gh"),
         terminal: bool = False,
         environment: dict[str, str] = {},
         formulae: dict[str, mock.Mock] = {},
     ) -> int | str | None:
-        """Returns the exit code or message; what was printed is in self.printed."""
+        """Returns the exit code or message; what was printed is in self.printed.
+
+        The package lists are only these. Without lists, they are left as they were.
+        """
+        if lists is not None:
+            write_lists(self.config, lists)
         real = Catalog([])
         real.formulae = {"fd": self.formula(True), "gh": self.formula(False), **formulae}
         for name, formula in real.formulae.items():
@@ -450,7 +514,6 @@ class FakeMain(FakeCommands):
         with (
             mock.patch.object(cli, "make_catalog", lambda: self.catalog),
             mock.patch.object(cli, "Queue", self.queue),
-            mock.patch.object(cli, "package_lists", lambda: lists),
             mock.patch.object(cli, "distro", lambda: distro),
             mock.patch.object(cli.os, "getuid", lambda: uid),
             mock.patch.object(cli.threading, "Thread"),
@@ -475,12 +538,12 @@ class CommandLine(FakeMain):
 
     def test_list_shows_each_package_list_in_one_line(self):
         for names, line in (
-            (["fd"], r"installed +some\.txt"),
-            (["gh"], r"missing +some\.txt"),
-            (["fd", "gh"], r"partially installed +some\.txt \(missing: gh\)"),
+            (["fd"], r"installed +dnf-packages\.txt"),
+            (["gh"], r"missing +dnf-packages\.txt"),
+            (["fd", "gh"], r"partially installed +dnf-packages\.txt \(missing: gh\)"),
         ):
             with self.subTest(names):
-                self.main("list", lists={"some.txt": names})
+                self.main("list", lists={"dnf-packages.txt": names})
                 self.assertRegex(self.printed, rf"(?m)^{line}$")
                 self.assertEqual(len(self.printed.splitlines()), 3 - len(names))
 
@@ -490,8 +553,8 @@ class CommandLine(FakeMain):
         self.main("list", "all", leaves=["gh"])
         self.assertRegex(self.printed, r"^installed +fd\nmissing +gh\n$")
         # A package list counts all of its packages, even if some are not leaves.
-        self.main("list", leaves=["gh"], lists={"some.txt": ["fd", "gh"]})
-        self.assertRegex(self.printed, r"^partially installed +some\.txt \(missing: gh\)\n$")
+        self.main("list", leaves=["gh"], lists={"dnf-packages.txt": ["fd", "gh"]})
+        self.assertRegex(self.printed, r"^partially installed +dnf-packages\.txt \(missing: gh\)\n$")
         self.assertTrue(self.main("list", "nope"))
 
     def test_status_is_another_name_for_list(self):
@@ -506,8 +569,9 @@ class CommandLine(FakeMain):
     def test_list_shows_what_is_half_installed(self):
         self.main("list", leaves=["dotfiles"], formulae={"dotfiles": self.formula(False, partially=True)})
         self.assertRegex(self.printed, r"^partially installed +dotfiles\n$")
-        self.main("list", lists={"some.txt": ["fd", "make"]}, formulae={"make": self.formula(False, partially=True)})
-        self.assertRegex(self.printed, r"(?m)^partially installed +some\.txt \(missing: make\)$")
+        make = self.formula(False, partially=True)
+        self.main("list", lists={"dnf-packages.txt": ["fd", "make"]}, formulae={"make": make})
+        self.assertRegex(self.printed, r"(?m)^partially installed +dnf-packages\.txt \(missing: make\)$")
 
     def test_list_shows_what_lacks_something_it_runs_on(self):
         for partially in (False, True):  # what is half installed is not there either
@@ -522,8 +586,8 @@ class CommandLine(FakeMain):
         self.main("list", terminal=True)
         self.assertRegex(self.printed, r"(?m)^\x1b\[32minstalled *\x1b\[0m fd$")
         self.assertRegex(self.printed, r"(?m)^\x1b\[31mmissing *\x1b\[0m gh$")
-        self.main("list", terminal=True, lists={"some.txt": ["fd", "gh"]})
-        self.assertRegex(self.printed, r"(?m)^\x1b\[33mpartially installed *\x1b\[0m some")
+        self.main("list", terminal=True, lists={"dnf-packages.txt": ["fd", "gh"]})
+        self.assertRegex(self.printed, r"(?m)^\x1b\[33mpartially installed *\x1b\[0m dnf-packages")
         for options in ({"terminal": False}, {"terminal": True, "environment": {"NO_COLOR": "1"}}):
             self.main("list", **options)
             self.assertNotIn("\x1b", self.printed)
@@ -564,9 +628,7 @@ class SyncFlatpaks(FakeMain):
 
     def setUp(self):
         super().setUp()
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.list = Path(temporary.name) / "flatpak-install.txt"
+        self.list = self.config / "flatpak-apps.txt"
         self.list.write_text("app.zen\norg.papers\n")
         self.machine = {"org.papers": "flathub", "com.frog": "flathub", "org.fedora": "fedora"}
         self.flathub = {"app.zen": "Zen", "org.papers": "Papers", "com.frog": "Frog"}
@@ -606,9 +668,8 @@ class SyncFlatpaks(FakeMain):
         with (
             mock.patch("builtins.input", answer),
             mock.patch.object(sys, "stdin", stdin),
-            mock.patch.object(sync_flatpaks, "LIST", self.list),
         ):
-            code = self.main("sync-flatpaks")
+            code = self.main("sync-flatpaks", lists=None)
         self.assertEqual(list(remaining), [], self.printed)
         return code
 
@@ -665,6 +726,18 @@ class SyncFlatpaks(FakeMain):
         self.names = ("fd", "com.frog")
         self.assertEqual(self.sync("s"), 0)
         self.assertNotIn("com.frog", self.printed)
+
+    def test_an_app_of_the_list_that_a_class_of_its_own_installs_is_not_a_difference(self):
+        self.machine = {"org.papers": "flathub"}
+        self.list.write_text("it.mijorus.gearlever\norg.papers\n")
+        self.assertEqual(self.sync(), 0)
+        self.assertIn("agree", self.printed)
+        self.assertEqual(self.ran("flatpak info"), ["flatpak info org.papers"])  # Gear Lever is not even checked
+
+    def test_what_a_class_of_its_own_installs_stays_in_the_list_when_it_changes(self):
+        self.list.write_text("it.mijorus.gearlever\napp.zen\norg.papers\n")
+        self.assertEqual(self.sync("a", "s", "y"), 0)
+        self.assertEqual(self.list.read_text(), "app.zen\ncom.frog\nit.mijorus.gearlever\norg.papers\n")
 
     def test_no_differences(self):
         self.machine = {"org.papers": "flathub", "app.zen": "flathub"}

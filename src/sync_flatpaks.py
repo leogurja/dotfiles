@@ -3,13 +3,13 @@
 import sys
 from collections.abc import Callable, Collection
 
-from formulae import CONFIG
+from formulae import package_lists
 from formulae.catalog import Catalog
 from formulae.flatpak.app import FlatpakApp
 from formulae.queue import Queue
 from utils import sh
 
-LIST = CONFIG / "flatpak-install.txt"
+LIST = package_lists.FLATPAK
 
 EXTRA = {"a": "[a]dd to the list", "r": "[r]emove from the machine", "s": "[s]kip", "q": "[q]uit"}
 MISSING = {"i": "[i]nstall", "d": "[d]rop from the list", "s": "[s]kip", "q": "[q]uit"}
@@ -28,11 +28,11 @@ def sync(ask_for_sudo: Callable[[], None], formulae: Collection[str]) -> dict[st
     """
     if not sys.stdin.isatty():
         sys.exit("error: sync-flatpaks asks questions, so it needs a terminal")
-    listed = LIST.read_text().split()
+    listed = package_lists.read(LIST)
     installed = table("list", "--app", "--columns=application,origin")
     known = {*listed, *formulae}
     extra = [app for app, origin in installed.items() if origin == "flathub" and app not in known]
-    missing = [app for app in listed if not FlatpakApp(app).installed()]
+    missing = [app for app in package_lists.names(LIST) if not FlatpakApp(app).installed()]
     if not extra and not missing:
         print("The package list and this machine agree.")
         return None
@@ -51,13 +51,13 @@ def sync(ask_for_sudo: Callable[[], None], formulae: Collection[str]) -> dict[st
         ask_for_sudo()
     list_changed = chosen["a"] or chosen["d"]
     if list_changed:
-        LIST.write_text("".join(f"{app}\n" for app in sorted({*listed, *chosen["a"]} - {*chosen["d"]})))
+        package_lists.write(LIST, {*listed, *chosen["a"]} - {*chosen["d"]})
     try:
         problems = remove(chosen["r"])
         return {**problems, **Queue.build(Catalog(map(FlatpakApp, chosen["i"])), chosen["i"]).optimize().run()}
     finally:  # even after Ctrl-C
         if list_changed:
-            print(f"\nThe package list changed, remember to commit {LIST}")
+            print(f"\nThe package list changed, remember to commit {package_lists.path(LIST)}")
 
 
 def remove(apps: list[str]) -> dict[str, str]:

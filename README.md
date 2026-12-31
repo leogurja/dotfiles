@@ -36,9 +36,9 @@ chezmoi diff
 
 ## Packages
 
-The lists are in `config/`. To add a package, prefer Flatpak for desktop apps and dnf for the rest, and leave Homebrew for what dnf does not have or gets late. A package that needs an extra repository gets it in `src/formulae/dnf/package.py`.
+The package lists are in `config/`, and `src/formulae/package_lists.py` reads them. Each line is what the package manager calls a package or an app. To add a package, prefer Flatpak for desktop apps and dnf for the rest, and leave Homebrew for what dnf does not have or gets late. A package that needs an extra repository gets it in `src/formulae/dnf/package.py`.
 
-The lists are only for what is installed and nothing more. A package or an app that does more, as `fwupd`, mise, Claude Code and Gear Lever do with their upgrades, is a formula in a file of its own and stays out of the lists.
+The lists are only for what is installed and nothing more. A package or an app that does more, as `fwupd`, mise, Claude Code and Gear Lever do with their upgrades, is a formula in a file of its own and stays out of the lists. If a list names its package anyway, the formula is the one that counts.
 
 One command installs all the dnf packages that are missing, another those of Homebrew, and another all the Flatpaks. If that command fails because of one of them, none are installed. The same happens if one of them needs something that failed, such as its repository.
 

@@ -9,7 +9,7 @@ from .package import BrewPackage
 class ClaudeCode(BrewPackage):
     name = "claude-code"
     # Not claude-code, which Homebrew keeps some versions behind.
-    package = "claude-code@latest"
+    package_name = "claude-code@latest"
 
     def upgrade(self, cleanup: bool) -> None:
         """Its plugins."""

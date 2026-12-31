@@ -63,7 +63,7 @@ def show_list(catalog: Catalog, shown: list[str]) -> None:
     """Shows a line for each of the names in shown, except that those from a package list share one."""
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # end quietly in: list | head
     colored = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
-    lists = package_lists()
+    lists = package_lists.every()
     list_of = {name: file for file, names in lists.items() for name in names}
     # A list goes where its first formula would be.
     for line in dict.fromkeys(list_of.get(name, name) for name in shown):

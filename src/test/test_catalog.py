@@ -193,9 +193,18 @@ class QueueTest(Quiet):
         queue = Queue.build(catalog, catalog.names()).optimize()
         self.assertEqual(names(queue), ["rpm-fusion", ["fd", "steam"], "node"])
 
-    def test_a_batch_takes_only_formulae_of_its_class(self):
+    def test_a_batch_takes_only_formulae_of_its_kind(self):
         catalog = Catalog([Package("fd"), App("zen"), Package("gh"), App("frog")])
         self.assertEqual(names(Queue.build(catalog, catalog.names()).optimize()), [["fd", "gh"], ["zen", "frog"]])
+
+    def test_a_class_of_its_own_joins_the_batch_of_its_kind(self):
+        class Fwupd(Package):  # a package that does more
+            pass
+
+        catalog = Catalog([Package("fd"), Fake("node"), Fwupd("fwupd"), App("zen")])
+        self.assertEqual(names(Queue.build(catalog, catalog.names()).optimize()), [["fd", "fwupd"], "node", ["zen"]])
+        self.assertEqual(self.install(catalog), {})
+        self.assertEqual(installs(), ["+fd+fwupd", "+node", "+zen"])
 
     def test_a_batch_can_have_a_single_formula(self):
         catalog = Catalog([Fake("mise", install=[Package("curl")]), Package("fd", installed=True)])

@@ -14,13 +14,16 @@ REPOSITORIES = {
 
 
 class DnfPackage(BatchFormula):
-    """A package that is only installed. The upgrade of dnf upgrades it."""
+    """A package of Fedora. The upgrade of dnf upgrades it.
+
+    One that does more is a class of its own, with its name and without arguments.
+    """
 
     batch = "dnf packages"
 
-    def __init__(self, name: str) -> None:
-        self.name = name
-        self.runtime_dependencies = REPOSITORIES.get(name, ())
+    def __init__(self, name: str = "") -> None:
+        self.name = name or self.name
+        self.runtime_dependencies = REPOSITORIES.get(self.name, ())
 
     def installed(self) -> bool:
         return sh.ok("rpm", "-q", self.name)

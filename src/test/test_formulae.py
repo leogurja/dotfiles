@@ -23,10 +23,14 @@ from formulae.catalog import Catalog  # noqa: E402
 from formulae.failed import Failed  # noqa: E402
 from formulae.formula import BatchFormula  # noqa: E402
 from formulae.system import trackpad_pirata  # noqa: E402
-from formulae.tools import claude_code, mise, pnpm  # noqa: E402
+from formulae.brew import claude_code, homebrew, mise, package as brew_package  # noqa: E402
+from formulae.brew.package import BrewPackage  # noqa: E402
 from formulae.tools.mise_tool import MiseTool  # noqa: E402
 from formulae.user import agent_skills, github_login, login_shell  # noqa: E402
 from formulae.dnf import copr, rpm_fusion  # noqa: E402
+from formulae.dnf.fwupd import Fwupd  # noqa: E402
+from formulae.flatpak.gear_lever import GearLever  # noqa: E402
+from formulae.queue import Queue  # noqa: E402
 from formulae.dnf.package import DnfPackage  # noqa: E402
 from formulae.user.dotfiles import Dotfiles  # noqa: E402
 from formulae.flatpak.flathub import Flathub  # noqa: E402
@@ -81,6 +85,7 @@ class Formulae(FakeCommands):
             # Alone, as a batch of one.
             (DnfPackage("fish"), ["sudo dnf install -y fish"]),
             (FlatpakApp("a.b"), ["sudo flatpak install -y --noninteractive flathub a.b"]),
+            (BrewPackage("codex"), ["brew install codex"]),
         ]
         for formula, install in cases:
             with self.subTest(formula.name):
@@ -112,6 +117,32 @@ class Formulae(FakeCommands):
     def test_flatpaks_are_installed_by_one_command(self):
         FlatpakApp.install_batch([FlatpakApp("a.b"), FlatpakApp("c.d")])
         self.assertEqual(self.calls, ["sudo flatpak install -y --noninteractive flathub a.b c.d"])
+
+    def test_brew_packages_are_installed_by_one_command(self):
+        BrewPackage.install_batch([BrewPackage("codex"), BrewPackage("jq")])
+        self.assertEqual(self.calls, ["brew install codex jq"])
+
+    def test_the_packages_that_do_more_are_installed_with_the_others_of_their_kind(self):
+        self.broken = ["^rpm -q", "^flatpak info"]  # nothing is installed
+        brew = homebrew.Homebrew()
+        every = [DnfPackage("fish"), Fwupd(), mise.Mise(), claude_code.ClaudeCode(), BrewPackage("codex")]
+        catalog = Catalog([*every, FlatpakApp("a.b"), GearLever()])
+        with (
+            tempfile.TemporaryDirectory() as prefix,
+            mock.patch.object(brew_package, "PREFIX", Path(prefix)),
+            mock.patch.object(Catalog, "status", lambda catalog, name: "installed" if name == brew.name else "missing"),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(Queue.build(catalog, catalog.names()).optimize().run(), {})
+        self.assertEqual(
+            self.ran("install"),
+            [
+                "sudo dnf install -y fish fwupd curl file git procps-ng flatpak",
+                # By the name that Homebrew gives to Claude Code.
+                "brew install mise claude-code@latest codex",
+                "sudo flatpak install -y --noninteractive flathub a.b it.mijorus.gearlever",
+            ],
+        )
 
     def test_a_command_that_fails_is_a_failure(self):
         self.broken = ["^sudo dnf install", "^sudo flatpak remote-add", "^mise .* install"]
@@ -183,35 +214,46 @@ class Formulae(FakeCommands):
             (Path(directory) / "_copr:copr.fedorainfracloud.org:atim:starship.repo").touch()
             self.assertTrue(copr.Copr("atim/starship").installed())
 
-    def test_mise_and_pnpm(self):
-        self.outputs = {"https://mise.run$": "MISE_SCRIPT", "https://get.pnpm.io/install.sh$": "PNPM_SCRIPT"}
-        with tempfile.TemporaryDirectory() as home:
-            home = Path(home)
-            with mock.patch.object(mise, "MISE", home / "bin/mise"), mock.patch.object(pnpm, "HOME", home / "pnpm"):
-                for formula, file, install in (
-                    (mise.Mise(), "bin/mise", f"MISE_INSTALL_PATH={home}/bin/mise sh -c MISE_SCRIPT"),
-                    # The dotfiles already add it to PATH.
-                    (pnpm.Pnpm(), "pnpm/bin/pnpm", f"PNPM_HOME={home}/pnpm PNPM_NO_MODIFY_PATH=1 sh -c PNPM_SCRIPT"),
-                ):
-                    with self.subTest(formula.name):
-                        self.assertFalse(formula.installed())
-                        formula.install()
-                        self.assertTrue(self.ran(install), self.calls)
-                        (home / file).parent.mkdir(parents=True)
-                        (home / file).touch()
-                        self.assertTrue(formula.installed())
-
-    def test_claude_code(self):
-        self.outputs = {"https://claude.ai/install.sh$": "CLAUDE_SCRIPT"}
-        formula = claude_code.ClaudeCode()
-        with tempfile.TemporaryDirectory() as home:
-            claude = Path(home) / "claude"
-            with mock.patch.object(claude_code, "CLAUDE", claude):
+    def test_homebrew(self):
+        self.outputs = {"Homebrew/install/HEAD/install.sh$": "BREW_SCRIPT"}
+        formula = homebrew.Homebrew()
+        with tempfile.TemporaryDirectory() as prefix:
+            brew = Path(prefix) / "brew"
+            with mock.patch.object(homebrew, "BREW", brew):
                 self.assertFalse(formula.installed())
                 formula.install()
-                self.assertTrue(self.ran("sh -c CLAUDE_SCRIPT$"), self.calls)
-                claude.touch()
+                # Its installer refuses the sh that runs the other scripts.
+                self.assertTrue(self.ran("^env NONINTERACTIVE=1 bash -c BREW_SCRIPT$"), self.calls)
+                brew.touch()
                 self.assertTrue(formula.installed())
+
+    def test_brew_package_is_installed_when_it_has_a_version(self):
+        # Homebrew calls a package a formula or a cask, and keeps each in its place.
+        for kind in ("Cellar", "Caskroom"):
+            with self.subTest(kind), tempfile.TemporaryDirectory() as prefix:
+                with mock.patch.object(brew_package, "PREFIX", Path(prefix)):
+                    codex = Path(prefix) / kind / "codex"
+                    self.assertFalse(BrewPackage("codex").installed())
+                    codex.mkdir(parents=True)
+                    self.assertFalse(BrewPackage("codex").installed())
+                    (codex / "0.180.0").mkdir()
+                    self.assertTrue(BrewPackage("codex").installed())
+        self.assertEqual(self.calls, [])  # brew takes half a second to answer
+
+    def test_mise_and_claude_code_are_brew_packages(self):
+        for formula, package, version in (
+            (mise.Mise(), "mise", "Cellar/mise/2026.12.21"),
+            # Not the one that Homebrew keeps some versions behind.
+            (claude_code.ClaudeCode(), "claude-code@latest", "Caskroom/claude-code@latest/2.1.358"),
+        ):
+            with self.subTest(formula.name), tempfile.TemporaryDirectory() as prefix:
+                with mock.patch.object(brew_package, "PREFIX", Path(prefix)):
+                    self.calls.clear()
+                    self.assertFalse(formula.installed())
+                    formula.install()
+                    self.assertEqual(self.calls, [f"brew install {package}"])
+                    (Path(prefix) / version).mkdir(parents=True)
+                    self.assertTrue(formula.installed())
 
     def test_github_login(self):
         with mock.patch.object(github_login, "open", mock.mock_open(), create=True) as terminal:
@@ -330,9 +372,11 @@ class RealCatalog(unittest.TestCase):
             (DnfPackage("starship"), "runtime", "atim/starship"),
             (DnfPackage("steam"), "runtime", "rpm-fusion"),
             (MiseTool("node"), "runtime", "mise"),
-            (mise.Mise(), "install", "curl"),
-            (pnpm.Pnpm(), "install", "curl"),
-            (claude_code.ClaudeCode(), "install", "curl"),
+            (mise.Mise(), "runtime", "brew"),
+            (homebrew.Homebrew(), "runtime", "curl"),
+            (homebrew.Homebrew(), "runtime", "git"),
+            (BrewPackage("codex"), "runtime", "brew"),
+            (claude_code.ClaudeCode(), "runtime", "brew"),
             (agent_skills.AgentSkills(), "install", "node"),
             (agent_skills.AgentSkills(), "install", "git"),
             (Dotfiles(), "runtime", "chezmoi"),
@@ -358,8 +402,12 @@ class RealCatalog(unittest.TestCase):
 
     def test_packages_and_flatpaks_have_a_batch_each(self):
         every = formulae.make_catalog().formulae.values()
-        batches = {formula.batch: type(formula) for formula in every if isinstance(formula, BatchFormula)}
-        self.assertEqual(batches, {"dnf packages": DnfPackage, "flatpaks": FlatpakApp})
+        kinds = {"dnf packages": DnfPackage, "brew packages": BrewPackage, "flatpaks": FlatpakApp}
+        batches = {formula.batch for formula in every if isinstance(formula, BatchFormula)}
+        self.assertEqual(batches, set(kinds))
+        for formula in every:
+            if isinstance(formula, BatchFormula):  # also the ones that are a class of their own
+                self.assertIsInstance(formula, kinds[formula.batch])
 
     def test_the_login_comes_first_of_what_takes_long(self):
         names = formulae.make_catalog().names()

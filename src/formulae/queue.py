@@ -10,7 +10,7 @@ from .formula import BatchFormula, Formula
 
 
 class Batch:
-    """Formulae of the same class that a single command installs, and that succeed or fail together."""
+    """Formulae of the same kind that a single command installs, and that succeed or fail together."""
 
     def __init__(self, formulae: list[BatchFormula]) -> None:
         self.formulae = formulae
@@ -57,16 +57,16 @@ class Queue:
 
     def optimize(self) -> "Queue":
         """Returns a queue that installs the same, with one batch for all the formulae that it can join."""
-        batches: dict[type[BatchFormula], Batch] = {}
+        batches: dict[str, Batch] = {}  # by kind, so that a class of its own joins the others of its kind
         items: list[Formula | Batch] = []
         for item in self.items:
             if not isinstance(item, BatchFormula):
                 items.append(item)
                 continue
-            if type(item) not in batches:
-                batches[type(item)] = Batch([])
-                items.append(batches[type(item)])
-            batches[type(item)].formulae.append(item)
+            if item.batch not in batches:
+                batches[item.batch] = Batch([])
+                items.append(batches[item.batch])
+            batches[item.batch].formulae.append(item)
 
         # A batch is where the first of its formulae was, which may be before what the others depend on.
         item_of = {formula: item for item in items for formula in formulae_of(item)}

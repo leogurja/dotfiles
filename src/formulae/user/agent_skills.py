@@ -6,7 +6,7 @@ from utils import sh
 from ..dnf.package import DnfPackage
 from ..failed import Failed
 from ..formula import Formula
-from ..tools.mise import mise
+from ..brew.mise import mise
 from ..tools.mise_tool import MiseTool
 
 # The dotfile, not the copy in the home directory: that one also has the skills that were not saved yet.

@@ -1,6 +1,5 @@
 [tools]
 node = "latest"
-witr = "latest"
 
 [settings]
 # Also read .nvmrc and .node-version.

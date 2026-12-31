@@ -1,24 +1,15 @@
 from utils import sh
 
-from ..formula import Formula
 from .package import DnfPackage
 
-PACKAGE = DnfPackage("fwupd")
 # How fwupdmgr exits when the metadata is already fresh, or when nothing has an update.
 NOTHING_TO_DO = 2
 
 
-class Fwupd(Formula):
-    """What checks for updates of firmware. As a package, the upgrade of dnf upgrades it."""
+class Fwupd(DnfPackage):
+    """What checks for updates of firmware."""
 
-    name = PACKAGE.name
-    runtime_dependencies = PACKAGE.runtime_dependencies
-
-    def installed(self) -> bool:
-        return PACKAGE.installed()
-
-    def install(self) -> None:
-        PACKAGE.install()
+    name = "fwupd"
 
     def upgrade(self, cleanup: bool) -> str | None:
         """Only shows the updates of firmware: applying one is hard to undo, and may need a reboot."""

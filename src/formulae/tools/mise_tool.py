@@ -1,7 +1,7 @@
 from utils import sh
 
 from ..formula import Formula
-from .mise import Mise, mise
+from ..brew.mise import Mise, mise
 
 
 class MiseTool(Formula):

@@ -5,6 +5,8 @@ The dependencies of these formulae are part of the catalog without being listed.
 
 from pathlib import Path
 
+from .brew.claude_code import ClaudeCode
+from .brew.package import BrewPackage
 from .catalog import Catalog
 from .dnf.config import DnfConfig
 from .dnf.fwupd import Fwupd
@@ -14,9 +16,7 @@ from .flatpak.app import FlatpakApp
 from .flatpak.flathub import Flathub
 from .flatpak.gear_lever import GearLever
 from .system.trackpad_pirata import TrackpadPirata
-from .tools.claude_code import ClaudeCode
 from .tools.mise_tool import MiseTool
-from .tools.pnpm import Pnpm
 from .user.agent_skills import AgentSkills
 from .user.dotfiles import Dotfiles
 from .user.github_login import GithubLogin
@@ -31,7 +31,7 @@ def read_list(name: str) -> list[str]:
 
 def package_lists() -> dict[str, list[str]]:
     """Returns the names of the formulae that come from each list."""
-    return {name: read_list(name) for name in ("fedora-install.txt", "flatpak-install.txt")}
+    return {name: read_list(name) for name in ("fedora-install.txt", "brew-install.txt", "flatpak-install.txt")}
 
 
 def make_catalog() -> Catalog:
@@ -43,9 +43,8 @@ def make_catalog() -> Catalog:
             *[DnfPackage(name) for name in lists["fedora-install.txt"]],
             Fwupd(),
             MiseTool("node"),
-            MiseTool("witr"),
-            Pnpm(),
             ClaudeCode(),
+            *[BrewPackage(name) for name in lists["brew-install.txt"]],
             Dotfiles(),
             AgentSkills(),
             LoginShell(),

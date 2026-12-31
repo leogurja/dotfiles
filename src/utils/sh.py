@@ -73,10 +73,10 @@ def write_as_root(file: Path, text: str) -> None:
     run("sudo", "tee", str(file), input=text, quiet=True)  # tee repeats the text
 
 
-def run_script(url: str, **environment: object) -> None:
+def run_script(url: str, shell: str = "sh", **environment: object) -> None:
     """Downloads a script and runs it."""
     script = output("curl", "-fsSL", url)
     if not script:
         raise CommandFailed
     variables = [f"{name}={value}" for name, value in environment.items()]
-    run("env", *variables, "sh", "-c", script)
+    run("env", *variables, shell, "-c", script)

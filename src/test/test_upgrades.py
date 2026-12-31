@@ -16,6 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cli  # noqa: E402
 import formulae  # noqa: E402
 import upgrades  # noqa: E402
+from formulae.brew.claude_code import ClaudeCode  # noqa: E402
+from formulae.brew.homebrew import Homebrew  # noqa: E402
+from formulae.brew.mise import Mise  # noqa: E402
+from formulae.brew.package import BrewPackage  # noqa: E402
 from formulae.catalog import Catalog  # noqa: E402
 from formulae.dnf.fwupd import Fwupd  # noqa: E402
 from formulae.dnf.package import DnfPackage  # noqa: E402
@@ -23,10 +27,7 @@ from formulae.failed import Failed  # noqa: E402
 from formulae.flatpak.app import FlatpakApp  # noqa: E402
 from formulae.flatpak.gear_lever import GearLever  # noqa: E402
 from formulae.formula import Formula  # noqa: E402
-from formulae.tools.claude_code import ClaudeCode  # noqa: E402
-from formulae.tools.mise import Mise  # noqa: E402
 from formulae.tools.mise_tool import MiseTool  # noqa: E402
-from formulae.tools.pnpm import Pnpm  # noqa: E402
 from formulae.user import agent_skills  # noqa: E402
 from test_formulae import FakeCommands, FakeMain  # noqa: E402
 from utils import sh  # noqa: E402
@@ -46,8 +47,9 @@ class Commands(FakeCommands):
                 ["sudo flatpak update --system -y --noninteractive"],
                 ["sudo flatpak uninstall --system --unused -y --noninteractive"],
             ),
-            (Mise().upgrade, [f"{MISE} self-update --yes", f"{MISE} upgrade"], [f"{MISE} prune --yes"]),
-            (Pnpm().upgrade, ["pnpm self-update"], []),
+            (Homebrew().upgrade, ["brew update", "brew upgrade"], ["brew cleanup"]),
+            # Not mise, which the upgrade of brew upgrades.
+            (Mise().upgrade, [f"{MISE} upgrade"], [f"{MISE} prune --yes"]),
             (GearLever().upgrade, [f"flatpak run {GEAR_LEVER} --update --all --yes"], []),
         ]
         for upgrade, always, cleanup in cases:
@@ -58,22 +60,22 @@ class Commands(FakeCommands):
                     self.assertEqual(self.calls, always + cleanup * cleaning)
 
     def test_a_command_that_fails_is_a_failure(self):
-        self.broken = ["dnf upgrade", "flatpak update", "self-update", "claude update", "gearlever"]
+        self.broken = ["dnf upgrade", "flatpak update", "brew update", "mise .* upgrade", "marketplace", "gearlever"]
         for upgrade in (
             upgrades.dnf,
             upgrades.flatpak,
+            Homebrew().upgrade,
             Mise().upgrade,
-            Pnpm().upgrade,
             ClaudeCode().upgrade,
             GearLever().upgrade,
         ):
             with self.assertRaises(sh.CommandFailed):
                 upgrade(True)
-        self.assertFalse(self.ran("mise .* upgrade|plugin|uninstall"))  # nothing after what failed
+        self.assertFalse(self.ran("brew upgrade|prune|plugin list|uninstall"))  # nothing after what failed
 
     def test_what_has_no_newer_version_of_its_own_has_no_upgrade(self):
-        # dnf and Flatpak upgrade the packages and the apps, and mise its tools.
-        for formula in (DnfPackage("fwupd"), FlatpakApp(GEAR_LEVER), MiseTool("node")):
+        # dnf, Homebrew and Flatpak upgrade the packages and the apps, and mise its tools.
+        for formula in (DnfPackage("fwupd"), BrewPackage("pnpm"), FlatpakApp(GEAR_LEVER), MiseTool("node")):
             with self.subTest(formula.name):
                 self.assertIsNone(formula.upgrade)
 
@@ -121,7 +123,6 @@ class Commands(FakeCommands):
         self.assertEqual(
             self.calls,
             [
-                "claude update",
                 "claude plugin marketplace update",
                 "claude plugin list --json",
                 "claude plugin update --scope user review@official",
@@ -255,15 +256,15 @@ class Every(unittest.TestCase):
         )
         self.assertEqual(upgrades.names(catalog), ["dnf", "flatpak", "mise", "agent-skills"])
 
-    def catalog(self, packages: list[str], apps: list[str]) -> Catalog:
-        lists = {"fedora-install.txt": packages, "flatpak-install.txt": apps}
+    def catalog(self, packages: list[str], brew: list[str], apps: list[str]) -> Catalog:
+        lists = {"fedora-install.txt": packages, "brew-install.txt": brew, "flatpak-install.txt": apps}
         with mock.patch.object(formulae, "package_lists", lambda: lists):
             return formulae.make_catalog()
 
     def test_the_real_catalog(self):
         """Does not depend on the packages in the lists, so that editing them breaks no test."""
-        names = ["dnf", "flatpak", "fwupd", "mise", "pnpm", "claude-code", "agent-skills", GEAR_LEVER]
-        for lists in (([], []), (["fish"], ["a.b"])):  # what is only installed adds no upgrade
+        names = ["dnf", "flatpak", "fwupd", "brew", "mise", "claude-code", "agent-skills", GEAR_LEVER]
+        for lists in (([], [], []), (["fish"], ["codex"], ["a.b"])):  # what is only installed adds no upgrade
             catalog = self.catalog(*lists)
             self.assertEqual(upgrades.names(catalog), names)
             for upgrade in upgrades.every(catalog):
@@ -273,7 +274,7 @@ class Every(unittest.TestCase):
     def test_the_formulae_of_their_own_are_not_in_the_package_lists(self):
         # Twice in the catalog, they would be two different formulae with one name.
         listed = {name for names in formulae.package_lists().values() for name in names}
-        self.assertFalse(listed & {"fwupd", GEAR_LEVER})
+        self.assertFalse(listed & {"fwupd", "mise", "claude-code", GEAR_LEVER})
 
 
 class Run(unittest.TestCase):

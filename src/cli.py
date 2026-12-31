@@ -14,9 +14,9 @@ from pathlib import Path
 import sync_flatpaks
 import upgrades
 from formulae import make_catalog, package_lists
+from formulae.brew import homebrew
 from formulae.catalog import Catalog
 from formulae.queue import Queue
-from formulae.tools import mise, pnpm
 from utils import sh
 
 # Green, yellow and red.
@@ -109,7 +109,7 @@ def main(arguments: list[str]) -> int:
     # Keep our lines in order with those of the commands, even in a log file.
     sys.stdout.reconfigure(line_buffering=True)
     # The shell configuration that does this may not be there yet.
-    path = [Path.home() / ".local/share/mise/shims", mise.MISE.parent, pnpm.HOME / "bin"]
+    path = [Path.home() / ".local/share/mise/shims", homebrew.BREW.parent]
     os.environ["PATH"] = ":".join([*map(str, path), os.environ["PATH"]])
 
     try:

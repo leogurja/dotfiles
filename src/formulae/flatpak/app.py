@@ -7,13 +7,16 @@ from .flathub import Flathub
 
 
 class FlatpakApp(BatchFormula):
-    """An app that is only installed. The upgrade of Flatpak upgrades it."""
+    """An app of Flathub. The upgrade of Flatpak upgrades it.
+
+    One that does more is a class of its own, with its name and without arguments.
+    """
 
     runtime_dependencies = (Flathub(),)
     batch = "flatpaks"
 
-    def __init__(self, name: str) -> None:
-        self.name = name
+    def __init__(self, name: str = "") -> None:
+        self.name = name or self.name
 
     def installed(self) -> bool:
         return sh.ok("flatpak", "info", self.name)

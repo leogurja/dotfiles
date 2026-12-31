@@ -1,30 +1,18 @@
 import json
-from pathlib import Path
 
 from utils import sh
 
-from ..dnf.package import DnfPackage
 from ..failed import Failed
-from ..formula import Formula
-
-CLAUDE = Path.home() / ".local/bin/claude"
+from .package import BrewPackage
 
 
-class ClaudeCode(Formula):
-    """From its own installer, because the dnf repository lags behind. It updates itself."""
-
+class ClaudeCode(BrewPackage):
     name = "claude-code"
-    install_dependencies = (DnfPackage("curl"),)
-
-    def installed(self) -> bool:
-        return CLAUDE.exists()
-
-    def install(self) -> None:
-        sh.run_script("https://claude.ai/install.sh")
+    # Not claude-code, which Homebrew keeps some versions behind.
+    package = "claude-code@latest"
 
     def upgrade(self, cleanup: bool) -> None:
-        """Itself, then its plugins."""
-        sh.run("claude", "update")
+        """Its plugins."""
         sh.run("claude", "plugin", "marketplace", "update")
         try:
             plugins = json.loads(sh.output("claude", "plugin", "list", "--json"))

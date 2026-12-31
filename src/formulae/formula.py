@@ -44,9 +44,9 @@ class Formula(ABC):
 
 
 class BatchFormula(Formula):
-    """A formula that a single command can install together with others of its class, see Batch."""
+    """A formula that a single command can install together with others of its kind, see Batch."""
 
-    batch: str  # what to call many of them
+    batch: str  # the kind: what to call many of them, which are installed together
 
     def install(self) -> None:
         type(self).install_batch([self])

@@ -5,7 +5,7 @@ The setup of a Fedora machine: what it should have, and the command line that in
 ## Language
 
 **Formula**:
-One thing that can be installed and checked by name, such as a package, an app or a setting.
+One thing that can be installed and checked by name, such as a package, an app or a setting. What Homebrew calls a formula is a package here.
 
 **Catalog**:
 Every **formula** that a machine can have, in the order to install them. What a formula depends on is part of it.

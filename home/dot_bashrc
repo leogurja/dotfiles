@@ -107,6 +107,11 @@ if ! shopt -oq posix; then
   fi
 fi
 
-if [ -x ~/.local/bin/mise ]; then
-  eval "$(~/.local/bin/mise activate bash)"
+if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
+  eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+fi
+
+# After Homebrew, which adds it to PATH.
+if command -v mise >/dev/null; then
+  eval "$(mise activate bash)"
 fi

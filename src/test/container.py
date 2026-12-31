@@ -22,7 +22,7 @@ HEAVY = {"distrobox", "gamescope", "podman-compose", "python3-devel", "steam", "
 HEAVY_FORMULAE = ("GearLever(),",)  # in the catalog, without being in a list
 EXPECTED_OF_UPGRADE = {"fwupd"}  # its daemon does not start in a container
 IMAGE = "registry.fedoraproject.org/fedora:44"
-TOOLS = "node npx pnpm claude fish cloc fd gh mise rg starship chezmoi witr".split()
+TOOLS = "node npx pnpm brew claude codex fish cloc fd gh mise rg starship chezmoi witr".split()
 THEMES = {"org.gtk.Gtk3theme.Breeze", "org.gtk.Gtk3theme.Adwaita-dark"}  # tiny flatpaks that need no runtime
 EXPECTED = {"github-login"}  # it cannot work in a container
 
@@ -112,6 +112,7 @@ def test():
         check_command(f"installs {theme}", "flatpak", "info", theme)
     installs = [set(line.split(", ")) for line in re.findall(r"^==> Installing (.+)$", text, re.M)]
     check("installs the packages at once", any({"gh", "fd-find", "starship", "flatpak"} <= i for i in installs), text)
+    check("installs the brew packages at once", {"mise", "claude-code", "codex", "pnpm", "witr"} in installs, str(installs))
     check("installs the flatpaks at once", THEMES in installs, str(installs))
 
     as_user("bash", "-c", "echo '# local edit' >>.bashrc")
@@ -136,7 +137,7 @@ def test():
     problems = set(re.findall(r"^  - (.*?): ", text, re.M)) - EXPECTED_OF_UPGRADE
     check("the upgrade has no unexpected problem", not problems, str(problems))
     upgraded = re.findall(r"^==> Upgrading (.+)$", text, re.M)
-    expected = ["dnf", "flatpak", "fwupd", "mise", "pnpm", "claude-code", "agent-skills"]
+    expected = ["dnf", "flatpak", "fwupd", "brew", "mise", "claude-code", "agent-skills"]
     check("upgrades what is installed, and goes on after a failure", upgraded == expected, str(upgraded))
     changed = as_user("git", "-C", ".local/share/chezmoi", "status", "--porcelain").stdout.splitlines()
     # The lock file of the skills is committed if it changes, and nothing else is.
